@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://jinjing186118.github.io/minigames/sitemap.xml

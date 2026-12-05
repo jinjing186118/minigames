@@ -1,7 +1,17 @@
 # Mini Games
 
-A static site of small 3D browser games in Chinese and English. Results are shared to X.
-There is no build step: the files are served as they are.
+A static site of small 3D browser games, English first with a Chinese version under `/zh/`.
+Results are shared to X. The pages are written by `tools/build.py` from `site/` and committed, so
+the files are served as they are.
+
+## Change a page
+
+Edit `site/` (`site.json`, `games.json`, `content/`), then:
+
+```bash
+python3 tools/build.py          # write the pages
+python3 tools/build.py --check  # fails if a written page is out of date
+```
 
 ## Run it locally
 
@@ -19,9 +29,9 @@ Open it through a server; the pages use ES modules and do not work from `file://
 
 | Path | What it is |
 | --- | --- |
-| `site.config.js` | Site name, domain, X account, games per season. The only place these are written. |
-| `catalog.js` | Published games, oldest first. Season and number are derived from the position. |
-| `index.html`, `home.js`, `home.css` | The list of games and the season progress. |
+| `site/` | Site settings, games (oldest first) and page text. The only place to edit them. |
+| `tools/build.py` | Writes the pages, `site.config.js`, `catalog.js`, `robots.txt` and `sitemap.xml`. |
+| `index.html`, `zh/index.html`, `home.css` | The list of games and the season progress (written). |
 | `kit/` | Code shared by every game: page frame, languages, share links, clock, sound, 3D stage. |
 | `kit/vendor/` | three.js r149 (MIT, licence in `three.LICENSE`), served from the site itself. |
 | `g/<slug>/` | One game. The address of the game is also the address that gets shared. |
@@ -30,14 +40,14 @@ Open it through a server; the pages use ES modules and do not work from `file://
 
 `g/fill/` is the reference for the next ones:
 
-- `index.html` — page head and the empty `#game` element.
+- `index.html` — written by `tools/build.py`: head, the game column, the text under it, more games.
 - `rules.js` — the rules as plain functions, no drawing.
 - `scene.js` — the 3D picture.
 - `main.js` — input, round state, sound, texts.
 - `cover.webp` — 600×600 picture for the list, without any interface on it.
 
-Texts are written as `say({ zh: "…", en: "…" })`. The language comes from `?lang=`, then the
-last choice, then the browser (Chinese browsers get Chinese, everyone else English).
+Texts inside a game are written as `say({ zh: "…", en: "…" })`. The language comes from the
+address: English at the root, Chinese under `/zh/`.
 
 ## Checking a game from a script
 
@@ -52,8 +62,9 @@ On localhost, or with `?test` in the address, a game exposes `window.gameTest`:
 ## Not done yet
 
 - The site is published with GitHub Pages at https://jinjing186118.github.io/minigames/ until a
-  domain is chosen. Moving it means changing `origin` in `site.config.js` and the `og:url` /
-  `og:image` tags in each game page. Site name and slogan are still placeholders.
-- Play counts, analytics (events are collected by `kit/telemetry.js` but sent nowhere
-  without `gtag`), search, season filter and season recap page.
+  domain is chosen. Moving it means changing `origin` in `site/site.json` and rebuilding (a `CNAME`
+  file is written for a custom domain). Site name is still a placeholder.
+- Analytics: the GA4 and PVUV.ai ids in `site/site.json` are empty, so nothing is sent yet.
+- Contact email in `site/site.json` is empty; the contact page shows only the X account.
+- Category pages, season recap page, and a single-game site template.
 - A script that creates a new game from a template.

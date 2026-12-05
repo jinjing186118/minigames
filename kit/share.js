@@ -3,10 +3,12 @@ import { site, siteRoot } from "../site.config.js";
 import { lang } from "./l10n.js";
 
 // The address that goes into a post: the game's own page, in the sharer's language.
+// The utm tags let analytics count visits that come from players' posts.
 export function gameLink(slug) {
-  const url = new URL(`g/${slug}/`, siteRoot());
-  url.searchParams.set("lang", lang);
-  url.searchParams.set("from", "x");
+  const url = new URL(`${lang === "zh" ? "zh/" : ""}g/${slug}/`, siteRoot());
+  url.searchParams.set("utm_source", "x");
+  url.searchParams.set("utm_medium", "social");
+  url.searchParams.set("utm_campaign", "player_share");
   return url.href;
 }
 

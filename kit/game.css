@@ -1,22 +1,8 @@
-/* Shared look of a game page: a portrait column with the view, a title card and a result card. */
-:root {
-  --text: #1d1b16;
-  --page: #f6efe3;
-  --brand: #1f6fe5;
-}
-
-html,
-body {
-  margin: 0;
-  height: 100%;
-}
-
+/* Shared look of a game page: a portrait column with the view, a title card and a result card,
+   filling the first screen. The description of the game follows below it (kit/page.css). */
 body.game-page {
-  background: #cfc2ab;
-  color: var(--text);
-  font-family: system-ui, -apple-system, "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
-  overflow: hidden;
-  overscroll-behavior: none;
+  overflow-x: hidden;
+  overscroll-behavior-y: none;
 }
 
 [hidden] {
@@ -82,27 +68,8 @@ body.game-page {
   text-decoration: none;
 }
 
-.lang-switch {
-  display: inline-flex;
-  border-radius: 8px;
-  overflow: hidden;
+.game .lang-switch {
   background: rgb(255 255 255 / 0.72);
-}
-
-.lang-switch button {
-  border: 0;
-  padding: 6px 10px;
-  background: none;
-  color: var(--text);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.lang-switch button[aria-pressed="true"] {
-  background: var(--text);
-  color: #fff;
 }
 
 /* Title card */

@@ -31,7 +31,6 @@ function embeddedElsewhere() {
 export function openGamePage(slug, { onPlay, onRetry }) {
   const game = findGame(slug);
   const root = document.getElementById("game");
-  document.title = `${say(game.name)} | ${say(site.name)}`;
 
   if (embeddedElsewhere()) {
     const out = el("a", "game__elsewhere", say(game.name));
@@ -62,7 +61,7 @@ export function openGamePage(slug, { onPlay, onRetry }) {
         en: `Season ${game.season} · No. ${game.numberInSeason}`,
       }),
     ),
-    el("h1", "game__name", say(game.name)),
+    el("p", "game__name", say(game.name)),
     el("p", "game__pitch", say(game.pitch)),
     play,
   );

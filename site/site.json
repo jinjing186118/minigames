@@ -1,0 +1,17 @@
+{
+  "name": {
+    "en": "Mini Games",
+    "zh": "小游戏站"
+  },
+  "tagline": {
+    "en": "Free one-minute browser games. No download, no sign-up.",
+    "zh": "一分钟就能玩完的免费网页小游戏，不用下载，不用注册。"
+  },
+  "origin": "https://jinjing186118.github.io/minigames",
+  "xHandle": "jinjing186118",
+  "gamesPerSeason": 10,
+  "contactEmail": "",
+  "ga4": "",
+  "pvuv": "",
+  "updated": "2026-12-06"
+}
