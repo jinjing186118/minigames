@@ -1,5 +1,5 @@
 // Fill It to the Brim: hold to pour, let go to stop. One pour per round.
-import { openGamePage } from "../../kit/gamepage.js";
+import { openGamePage, gameIsVisible } from "../../kit/gamepage.js";
 import { createStage3D } from "../../kit/stage3d.js";
 import { createClock, everyFrame } from "../../kit/clock.js";
 import { say } from "../../kit/l10n.js";
@@ -10,6 +10,7 @@ import { createPourScene } from "./scene.js";
 
 const SLUG = "fill";
 const FLOOD_SECONDS = 2.2;
+const SETTLE_SECONDS = 0.25;
 const RESULT_KEY_DELAY = 0.4; // a key still held from the pour must not restart the round
 
 const clock = createClock();
@@ -24,6 +25,7 @@ function resetRound(phase) {
     releasedAt: null,
     levelAtRelease: 0,
     flowAtRelease: 0,
+    settledAt: null,
     floodAt: null,
     flowAtFlood: 0,
     level: 0,
@@ -71,9 +73,9 @@ function listen() {
   addEventListener("blur", letGo);
 
   const pourKey = (event) => event.code === "Space" || event.code === "Enter";
-  const onControl = (event) => event.target instanceof Element && event.target.closest("a, button");
+  const onControl = (event) => event.target instanceof Element && event.target.closest("a, button, input, textarea, select, [contenteditable]");
   addEventListener("keydown", (event) => {
-    if (!pourKey(event) || onControl(event)) return;
+    if (!pourKey(event) || onControl(event) || !gameIsVisible(page.root)) return;
     event.preventDefault();
     if (event.repeat) return;
     if (round.phase === "done") {
@@ -96,7 +98,10 @@ function update() {
       const after = rules.afterLettingGo(round.levelAtRelease, round.flowAtRelease, Math.max(0, now - round.releasedAt));
       round.level = after.level;
       round.flow = after.flow;
-      if (after.still && !rules.overflows(round.level)) finish(rules.judge(round.level));
+      if (after.still && !rules.overflows(round.level)) {
+        if (round.settledAt === null) round.settledAt = now;
+        if (now - round.settledAt >= SETTLE_SECONDS) finish(rules.judge(round.level));
+      }
     }
     if (round.phase === "pour" && rules.overflows(round.level)) {
       round.phase = "flood";
@@ -117,7 +122,7 @@ function finish(outcome) {
   round.flow = 0;
   round.gap = rules.gapToBrim(round.level);
   round.doneAt = clock.time;
-  if (outcome !== "flood") doneSound();
+  if (outcome !== "flood") doneSound(outcome === "dome" || round.gap < 1);
   record("result", { game: SLUG, outcome, duck: round.duck, round: round.number });
   page.showResult(resultTexts());
 }
@@ -175,9 +180,10 @@ function pourSoundStep() {
   pourSound.tone.frequency.setTargetAtTime(500 + 1900 * Math.min(1, round.level / rules.BRIM), now, 0.05);
 }
 
-function doneSound() {
+function doneSound(perfect) {
   ping(988, { length: 0.25, level: 0.14 });
   ping(1319, { delay: 0.1, length: 0.7, level: 0.14 });
+  if (perfect) ping(1760, { delay: 0.22, length: 0.5, level: 0.11 });
 }
 
 function splashSound() {
@@ -221,6 +227,7 @@ function start() {
         wet,
         duck: round.duck && round.phase !== "title",
         closeUp: !flooding && !wideShot,
+        celebrate: round.phase === "done" && round.outcome !== "flood" && (round.outcome === "dome" || round.gap < 1),
         time: clock.time,
       },
       elapsed,
@@ -232,6 +239,10 @@ function start() {
   everyFrame(clock, (elapsed) => {
     update();
     draw(elapsed);
+  }, page.root, () => {
+    letGo(null);
+    const out = soundOut();
+    if (pourSound && out) pourSound.volume.gain.setTargetAtTime(0, out.context.currentTime, 0.02);
   });
 
   if (isLocal || new URLSearchParams(location.search).has("test")) {
@@ -262,7 +273,7 @@ function testTools(draw) {
       round.pressedAt = round.releasedAt = clock.time;
       round.levelAtRelease = level;
       round.flowAtRelease = 0;
-      advance(rules.overflows(level) ? FLOOD_SECONDS + 0.1 : 1 / 60);
+      advance(rules.overflows(level) ? FLOOD_SECONDS + 0.1 : SETTLE_SECONDS + 0.1);
     },
     // A clean mid-pour picture without any text, for the cover image.
     cover() {
