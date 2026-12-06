@@ -105,6 +105,11 @@ function listen() {
     zh: "保龄球球道。点击或按空格键和回车键锁定方向，随后按住蓄力，松开出球。",
     en: "Bowling lane. Tap or press Space or Enter to lock aim, then hold and release to bowl.",
   }));
+  page.root.querySelector(".game__sound").addEventListener("click", (event) => {
+    if (event.detail > 0 && round.phase !== "title" && round.phase !== "done") {
+      view.focus({ preventScroll: true });
+    }
+  });
   view.addEventListener("pointerdown", (event) => {
     if (!event.isPrimary || event.button !== 0 || held !== null) return;
     if (!press(clock.timeOf(event))) return;
