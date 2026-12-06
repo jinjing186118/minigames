@@ -167,6 +167,51 @@
   letter-spacing: 0.05em;
 }
 
+.bowling-strike-pop .bowling-frame {
+  animation: bowling-bump 0.42s ease-out;
+}
+
+.bowling-score-pop {
+  animation: bowling-bump 0.36s 0.19s both ease-out;
+}
+
+.bowling-tally {
+  position: absolute;
+  border: 1px solid #ffd798;
+  border-radius: 999px;
+  padding: 3px 12px 4px;
+  background: #592d20;
+  color: #ffdf9e;
+  box-shadow: 0 2px 5px #301d1a7a;
+  font-size: clamp(19px, 5.8cqw, 32px);
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  transform: translate(-50%, -50%);
+  animation: bowling-tally-rise 0.88s both;
+}
+
+.bowling-tally--gutter {
+  border-color: #e7c6a1;
+  background: #432e29;
+  color: #fff0d7;
+  font-size: clamp(13px, 3.5cqw, 18px);
+}
+
+@keyframes bowling-bump {
+  0%, 100% { transform: scale(1); }
+  35% { transform: scale(1.19); }
+  65% { transform: scale(0.97); }
+}
+
+@keyframes bowling-tally-rise {
+  0% { opacity: 0; transform: translate(-50%, -35%) scale(0.82); }
+  17% { opacity: 1; transform: translate(-50%, -54%) scale(1.06); }
+  42% { transform: translate(-50%, -62%); }
+  74% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -90%); }
+}
+
 .bowling-prompt {
   position: absolute;
   inset: 0;
@@ -279,7 +324,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bowling-hand svg {
+  .bowling-hand svg,
+  .bowling-strike-pop .bowling-frame,
+  .bowling-score-pop,
+  .bowling-tally {
     animation: none;
   }
 }

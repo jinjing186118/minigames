@@ -4,6 +4,62 @@ const BALL_Z = 2.65;
 const PIN_Z = -10;
 const BALL_RADIUS = 0.245;
 const LANE_LENGTH = BALL_Z - PIN_Z;
+const PIT_Z = -12.36;
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const smooth = (x) => { const p = clamp(x); return p * p * (3 - 2 * p); };
+const drift = (x) => 1 - (1 - clamp(x)) ** 3;
+
+export function impactPlan(shot) {
+  const { aim, power, hitX, pinIds } = shot;
+  const count = pinIds.length;
+  const seed = Math.round((aim + LANE_EDGE) * 65535) ^ Math.round(power * 1048573);
+  function unit(id, channel) {
+    const mixed = Math.imul(seed ^ ((id + 1) * 1664525) ^ (channel * 1013904223), 0x45d9f3b);
+    return ((mixed ^ (mixed >>> 16)) >>> 0) / 4294967296;
+  }
+  const stop = count >= 4 ? 0.04 + (count - 4) * 0.01 : 0;
+  const trauma = count ? 0.1 + count * 0.05 : 0;
+  let delay = 0;
+  // The judge appends pins in contact traversal order (front to back).
+  const contacts = pinIds.map((id) => {
+    const { x, back } = pins[id];
+    const side = Math.sign(x - hitX) || (unit(id, 1) < 0.5 ? -1 : 1);
+    const dx = side * (0.18 + 0.57 * unit(id, 2));
+    const dz = Math.min(PIN_Z - back - PIT_Z - 0.22, 0.35 + 1.46 * unit(id, 3));
+    const pin = {
+      id, delay, dx, dz, yaw: -Math.atan2(dx, dz),
+      pitch: 1.47 + 0.18 * unit(id, 4), spin: (unit(id, 5) - 0.5) * 2.8,
+      hop: 0.06 + 0.29 * unit(id, 6), duration: 0.21 + 0.19 * unit(id, 7),
+      tone: 860 + 670 * unit(id, 8),
+    };
+    delay += 0.018 + unit(id, 9) * 0.010;
+    return pin;
+  });
+  const byId = pins.map((pin, id) => {
+    const topple = contacts.find((hit) => hit.id === id);
+    if (topple) return { topple };
+    const near = contacts.find((hit) => {
+      const other = pins[hit.id];
+      return Math.hypot(other.x - pin.x, other.back - pin.back) <= 0.48;
+    });
+    return near ? { wobble: near.delay + 0.04, yaw: -near.yaw } : {};
+  });
+  const particles = Array.from({ length: count ? 4 + count * 2 : 0 }, (_, id) => {
+    const ribbon = count === pins.length && id >= 10;
+    return {
+      ribbon,
+      vx: (unit(id, 10) - 0.5) * (ribbon ? 7 : 5),
+      vz: (unit(id, 11) - 0.5) * 2.2,
+      vy: 0.7 + unit(id, 12) * (ribbon ? 1.5 : 2.4),
+      spin: (2 * unit(id, 13) - 1) * 10,
+      size: (ribbon ? 0.09 : 0.04) + unit(id, 14) * 0.06,
+      life: (ribbon ? 0.43 : 0.19) + 0.17 * unit(id, 15),
+      color: ribbon ? [0xffca4c, 0xf95a53, 0x95c77b, 0xf8dd9a][id % 4]
+        : [0xffd065, 0xb96528, 0xffecaf][id % 3],
+    };
+  });
+  return { count, stop, trauma, contacts, byId, particles };
+}
 
 function mapleGrain(THREE) {
   const canvas = document.createElement("canvas");
@@ -118,6 +174,24 @@ export function createBowlingScene(stage) {
     return { base, item, shadow: spot(x, PIN_Z - back, 0.17) };
   });
 
+  const spark = new THREE.InstancedMesh(
+    new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }),
+    4 + 2 * pins.length,
+  );
+  spark.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  spark.frustumCulled = false;
+  spark.visible = false;
+  scene.add(spark);
+  const flake = new THREE.Object3D();
+  const flakeColor = new THREE.Color();
+  const flare = mesh(scene, new THREE.RingGeometry(0.45, 0.72, 24),
+    new THREE.MeshBasicMaterial({ color: 0xffd279, transparent: true, depthWrite: false }),
+    0, 0.018, PIN_Z);
+  flare.rotation.x = -Math.PI / 2;
+  const flash = new THREE.PointLight(0xffbc60, 0, 3.4);
+  scene.add(flash);
+
   const ball = new THREE.Group();
   const coral = finish(0xa22e40, 0.2);
   const hole = ink(0x3e1721);
@@ -156,6 +230,7 @@ export function createBowlingScene(stage) {
   const arrow = mesh(guide, arrowGeoLarge, ink(0xffddab), 0, 0.02, -2.05);
   arrow.rotation.x = -Math.PI / 2;
   const handAnchor = new THREE.Vector3();
+  const feedbackAnchor = new THREE.Vector3();
 
   let cover = false;
   let compact = false;
@@ -181,51 +256,119 @@ export function createBowlingScene(stage) {
   }
   stage.onResize(frameCamera);
 
-  return (round, now, elapsed, { reduced, bare, guide: teaching } = {}) => {
+  function animateRack(plan, t, life, reduced) {
+    const opacity = 1 - smooth((life - 0.77) / 0.18);
+    for (const material of [glaze, stripe]) {
+      material.opacity = opacity;
+      const fade = opacity < 1;
+      if (material.transparent !== fade) {
+        material.transparent = fade;
+        material.depthWrite = !fade;
+      }
+    }
+    for (const [id, { x, back }] of pins.entries()) {
+      const { base, item, shadow: pinShadow } = rack[id];
+      const { topple, wobble, yaw } = plan?.byId[id] ?? {};
+      const age = topple ? t - topple.delay : 0;
+      const slide = topple ? reduced ? 0 : drift(age / topple.duration) : 0;
+      const fall = topple ? reduced ? 1 : smooth(age / (topple.duration * 0.8)) : 0;
+      let hop = 0;
+      if (topple && !reduced) {
+        const u = clamp(age / (topple.duration * 0.75));
+        const bounce = clamp((age - topple.duration * 0.75) / 0.13);
+        hop = topple.hop * (4 * u * (1 - u) + 0.23 * 4 * bounce * (1 - bounce));
+      }
+      const z = PIN_Z - back - (topple?.dz ?? 0) * slide;
+      const drop = reduced ? 0 : smooth((-z - 11.6) / 0.72) * 0.34;
+      const lean = !reduced && wobble != null && t > wobble
+        ? 0.26 * Math.sin((t - wobble) * 36) * (1 - clamp((t - wobble) / 0.32)) : 0;
+      base.position.set(x + (topple?.dx ?? 0) * slide, 0.009 + 0.1 * fall + hop - drop, z);
+      base.rotation.y = topple?.yaw ?? yaw ?? 0;
+      item.rotation.set(topple ? -(reduced ? 1.12 : topple.pitch) * fall : lean,
+        (topple?.spin ?? 0) * slide, 0, "YXZ");
+      pinShadow.visible = slide < 0.21 && fall < 0.25 && opacity > 0.7;
+    }
+  }
+
+  function impactEffects(shot, plan, life, reduced) {
+    const pulse = plan?.count && life < 0.13 ? (1 - life / 0.13) ** 2 : 0;
+    flare.visible = pulse > 0;
+    if (pulse) {
+      flare.position.x = shot.hitX;
+      flare.material.opacity = pulse * 0.86;
+      flare.scale.setScalar(reduced ? 0.74 : 0.62 + life * 2.3);
+    }
+    flash.position.set(shot?.hitX ?? 0, 0.46, PIN_Z + 0.12);
+    flash.intensity = pulse * (plan?.count ?? 0) * 0.14;
+    let visible = 0;
+    if (!reduced && plan) {
+      for (const p of plan.particles) {
+        const t = life - (p.ribbon ? 0.08 : 0);
+        if (t < 0 || t >= p.life) continue;
+        const size = p.size * Math.sqrt(1 - t / p.life);
+        flake.position.set((p.ribbon ? shot.hitX * 0.4 : shot.hitX) + p.vx * t,
+          (p.ribbon ? 0.9 : 0.25) + p.vy * t - 3.4 * t * t, PIN_Z + p.vz * t);
+        flake.rotation.set(t * p.spin, t * p.spin * 0.8, p.spin + t * p.spin);
+        flake.scale.set(size * (p.ribbon ? 0.55 : 0.8), size * (p.ribbon ? 1.8 : 1), size);
+        flake.updateMatrix();
+        spark.setMatrixAt(visible, flake.matrix);
+        spark.setColorAt(visible, flakeColor.setHex(p.color));
+        visible += 1;
+      }
+    }
+    spark.count = visible;
+    spark.visible = visible > 0;
+    if (visible) {
+      spark.instanceMatrix.needsUpdate = true;
+      spark.instanceColor.needsUpdate = true;
+    }
+  }
+
+  return (round, now, elapsed, { reduced, bare, guide: teaching, plan } = {}) => {
     if (cover !== Boolean(bare)) {
       cover = Boolean(bare);
       stage.onResize(frameCamera);
     }
     const { phase, shot } = round;
     const impact = phase === "impact" || (phase === "done" && shot);
-    const since = impact ? Math.max(0, now - shot.impactAt) : 0;
-    const strike = impact && shot.pinIds.length === pins.length;
-    const slow = strike && !reduced ? Math.max(0, Math.min(0.14, since)) * 0.7 : 0;
-    const t = since - slow;
-    const shaking = strike && !reduced && since < 0.22;
-
-    for (const [id, { row, x, back }] of pins.entries()) {
-      const { base, item, shadow: pinShadow } = rack[id];
-      const hit = impact && shot.pinIds.includes(id);
-      const fall = hit ? reduced ? 1 : Math.min(1, Math.max(0, (t - row * 0.053) * 3.4)) : 0;
-      const side = Math.sign(x - (shot?.hitX ?? 0)) || 1;
-      base.position.set(x + side * fall * (0.22 + row * 0.05), 0.009, PIN_Z - back - fall * 0.46);
-      item.rotation.set(-fall * 1.49, 0, -side * fall * 0.61);
-      pinShadow.visible = fall < 0.22;
-    }
+    const life = impact ? Math.max(0, now - shot.impactAt) : 0;
+    const t = impact ? Math.max(0, life - (reduced ? 0 : plan?.stop ?? 0)) : 0;
+    animateRack(impact ? plan : null, t, life, reduced);
+    impactEffects(shot, impact ? plan : null, life, reduced);
 
     let x = 0, y = BALL_RADIUS, z = BALL_Z, spin = 0;
     if (shot) {
       const progress = rollProgress(shot, now);
-      const extension = Math.min(0.095, t * 0.31);
-      const path = progress + extension;
-      x = Math.max(-1.62, Math.min(1.62, ballX(shot.aim, shot.hook, path)));
+      x = clamp(ballX(shot.aim, shot.hook, progress), -1.62, 1.62);
       y -= Math.min(0.155, Math.max(0, Math.abs(x) - LANE_EDGE) * 0.95);
-      z -= path * LANE_LENGTH;
-      spin = -path * LANE_LENGTH / BALL_RADIUS;
+      z -= progress * LANE_LENGTH;
+      if (impact && !reduced) {
+        const carry = 1 - Math.exp(-t * (plan?.count ? 5.2 - plan.count * 0.19 : 5.6));
+        const nearest = plan?.contacts[0];
+        const edge = nearest ? Math.sign(shot.hitX - pins[nearest.id].x) : 0;
+        x = clamp(x + (0.20 * (shot.aim + 3 * shot.hook) + 0.16 * edge) * carry, -1.64, 1.64);
+        z += (PIT_Z - z) * carry;
+        y -= 0.56 * smooth((-z - 11.35) / 0.73);
+      }
+      spin = -(BALL_Z - z) / BALL_RADIUS;
     }
     if (cover) { x = 0.15; z = -8.01; spin = -0.2; }
     if (!cover) {
       const travel = shot && !reduced ? rollProgress(shot, now) : 0;
       const follow = travel * travel * (3 - 2 * travel);
-      const shake = shaking ? 0.055 * Math.sin(90 * since) * (1 - since / 0.22) : 0;
-      camera.position.set(x * 0.25 * follow + shake, cameraY - 0.25 * follow, cameraZ - 1.4 * follow);
-      camera.lookAt(x * 0.35 * follow + shake, compactLift + 0.34 * follow, lookZ() - 0.4 * follow);
+      const trauma = impact && !reduced ? Math.max(0, (plan?.trauma ?? 0) - 2.1 * life) : 0;
+      const shake = 0.37 * trauma ** 2;
+      const shift = shake * Math.sin(101 * life);
+      const lift = shake * 0.43 * Math.sin(79 * life);
+      const pan = impact ? clamp(shot.hitX, -1.62, 1.62) : x;
+      camera.position.set(pan * 0.25 * follow + shift, cameraY - 0.25 * follow + lift, cameraZ - 1.4 * follow);
+      camera.lookAt(pan * 0.35 * follow + shift, compactLift + 0.34 * follow, lookZ() - 0.4 * follow);
     }
     ball.position.set(x, y, z);
     ball.rotation.set(spin - 0.14, -0.27, 0.12);
+    ball.visible = !impact || (reduced ? life < 0.48 : y > -0.20 && t < 0.76);
     ballShadow.position.set(x, 0.009, z);
-    ballShadow.visible = y === BALL_RADIUS;
+    ballShadow.visible = ball.visible && y === BALL_RADIUS;
 
     const aim = phase === "aim" ? aimAt(now - round.aimAt) : round.aim;
     guide.visible = target.visible = !cover && (phase === "aim" || phase === "ready" || phase === "power");
@@ -242,6 +385,10 @@ export function createBowlingScene(stage) {
     if (guide.visible && teaching && phase === "aim") {
       guide.localToWorld(handAnchor.set(0.25, 0.025, -2.3)).project(camera);
       return { x: (handAnchor.x + 1) * 50, y: (1 - handAnchor.y) * 50, centered: Math.abs(aim) < 0.23 };
+    }
+    if (impact) {
+      feedbackAnchor.set(clamp(shot.hitX, -1.1, 1.1), 0.05, PIN_Z + 2.15).project(camera);
+      return { x: clamp((feedbackAnchor.x + 1) * 50, 24, 76), y: (1 - feedbackAnchor.y) * 50 };
     }
   };
 }

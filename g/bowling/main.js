@@ -5,12 +5,13 @@ import { say } from "../../kit/l10n.js";
 import { noiseSource, ping, soundOut } from "../../kit/sound.js";
 import { isLocal, record } from "../../kit/telemetry.js";
 import * as rules from "./rules.js";
-import { createBowlingScene } from "./scene.js";
+import { createBowlingScene, impactPlan } from "./scene.js";
 
 const SLUG = "bowling";
 const GUIDE_KEY = "bowling-guide-seen";
 const clock = createClock();
 const motion = matchMedia("(prefers-reduced-motion: reduce)");
+const touch = matchMedia("(pointer: coarse)");
 let round = { phase: "title", aim: 0 };
 let roundNumber = 0;
 let held = null;
@@ -19,6 +20,8 @@ let guideSeen = false;
 try { guideSeen = localStorage.getItem(GUIDE_KEY) === "1"; } catch {}
 let guide = false;
 let lastShot = null;
+let lastImpact = null;
+let rollAudio = null;
 
 const page = openGamePage(SLUG, { onPlay: beginRound, onRetry: beginRound });
 if (page) start();
@@ -27,34 +30,72 @@ function beginRound() {
   held = null;
   round = { ...rules.newRound(clock.time), deadline: Infinity };
   guide = !guideSeen;
-  lastShot = null;
+  lastShot = lastImpact = null;
   roundNumber += 1;
   page.view.focus({ preventScroll: true });
   record(roundNumber === 1 ? "play" : "replay", { game: SLUG, round: roundNumber });
 }
 
-function pinSound(count) {
-  if (!count) {
-    ping(91, { length: 0.16, level: 0.1, wave: "triangle" });
-    return;
-  }
+function startRollSound(shot) {
+  const out = soundOut();
+  if (!out || out.context.state !== "running") return;
+  const { context, bus } = out;
+  const start = context.currentTime;
+  const end = start + shot.flight;
+  const source = noiseSource({ loop: true });
+  const filter = context.createBiquadFilter();
+  const gain = context.createGain();
+  filter.type = "bandpass";
+  filter.Q.value = 0.7;
+  filter.frequency.setValueAtTime(90 + 105 * shot.power, start);
+  filter.frequency.linearRampToValueAtTime(64 + 75 * shot.power, end);
+  gain.gain.setValueAtTime(0, start);
+  gain.gain.linearRampToValueAtTime(0.29, start + 0.045);
+  gain.gain.linearRampToValueAtTime(0.18, end - 0.06);
+  gain.gain.linearRampToValueAtTime(0, end + 0.04);
+  source.connect(filter).connect(gain).connect(bus);
+  source.start(start);
+  source.stop(end + 0.05);
+  rollAudio = { source, gain, context };
+}
+
+function stopRollSound() {
+  if (!rollAudio) return;
+  const { source, gain, context } = rollAudio;
+  const now = context.currentTime;
+  gain.gain.cancelScheduledValues(now);
+  gain.gain.setTargetAtTime(0, now, 0.008);
+  source.stop(now + 0.035);
+  rollAudio = null;
+}
+
+function impactSound(shot, { count, stop, contacts }, reduced) {
   const out = soundOut();
   if (out) {
+    const { context, bus } = out;
     const source = noiseSource();
-    const filter = out.context.createBiquadFilter();
-    filter.type = "bandpass";
-    filter.frequency.value = 1520;
-    const gain = out.context.createGain();
-    const now = out.context.currentTime;
-    gain.gain.setValueAtTime(0.13 + 0.022 * count, now);
-    gain.gain.setTargetAtTime(0, now, 0.038 + count * 0.003);
-    source.connect(filter).connect(gain).connect(out.bus);
+    const filter = context.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = count ? 450 + count * 62 : 280;
+    const gain = context.createGain();
+    const now = context.currentTime;
+    gain.gain.setValueAtTime(count ? 0.24 + count * 0.021 : 0.16, now);
+    gain.gain.setTargetAtTime(0, now, 0.025 + count * 0.002);
+    source.connect(filter).connect(gain).connect(bus);
     source.start(now);
-    source.stop(now + 0.33);
-    ping(160, { length: 0.19, level: 0.13, wave: "triangle" });
+    source.stop(now + 0.20);
+  }
+  ping(count ? 120 - count * 4 : shot.gutter ? 69 : 88, {
+    length: 0.17, level: count ? 0.14 + count * 0.008 : 0.1, wave: "triangle",
+  });
+  for (const pin of contacts) {
+    ping(pin.tone, {
+      delay: (reduced ? 0 : stop) + pin.delay + 0.018,
+      length: 0.052, level: 0.077, wave: "triangle",
+    });
   }
   if (count === rules.pins.length) {
-    [523.25, 659.25, 783.99].forEach((note, i) => ping(note, { delay: 0.08 + i * 0.066, length: 0.34, level: 0.12 }));
+    [523.25, 659.25, 783.99].forEach((note, i) => ping(note, { delay: 0.16 + i * 0.065, length: 0.34, level: 0.10 }));
   }
 }
 
@@ -64,7 +105,13 @@ function commit(next) {
   if (previous === next) return;
   if (next.results.length > previous.results.length) {
     lastShot = next.shot ?? previous.shot;
-    pinSound(next.results.at(-1));
+    lastImpact = impactPlan(lastShot);
+    stopRollSound();
+    const reduced = motion.matches;
+    impactSound(lastShot, lastImpact, reduced);
+    if (!reduced && touch.matches && lastImpact.count) {
+      navigator.vibrate?.(Math.min(40, 12 + 3 * lastImpact.count));
+    }
     if (guide) {
       guide = false;
       if (!guideSeen) {
@@ -74,6 +121,7 @@ function commit(next) {
     }
   }
   if (next.phase !== "done" || previous.phase === "done") return;
+  stopRollSound();
   held = null;
   const { score, strikes, endedBy, results } = next;
   record("result", { game: SLUG, round: roundNumber, score, strikes, balls: results.length, endedBy });
@@ -105,8 +153,9 @@ function release(now) {
   let next = rules.release(round, now);
   if (next.phase === "roll" && round.phase === "power") {
     if (next.deadline === Infinity) next = { ...next, deadline: next.shot.beganAt + rules.ROUND_SECONDS };
-    lastShot = null;
-    ping(78 + next.shot.power * 56, { length: 0.34, level: 0.15, wave: "triangle" });
+    lastShot = lastImpact = null;
+    ping(70 + next.shot.power * 24, { length: 0.13, level: 0.10, wave: "triangle" });
+    startRollSound(next.shot);
   }
   commit(next);
 }
@@ -187,6 +236,7 @@ const guideMessages = {
 };
 
 function rollTip(shot) {
+  if (shot.gutter) return say({ zh: "下球把箭头锁得更靠中间。", en: "Lock the arrow closer to center next time." });
   if (shot.power < rules.SWEET_SPOT - rules.SWEET_WIDTH) {
     return say({ zh: "低于绿区，球向左弯。", en: "Below green: the ball hooked left." });
   }
@@ -243,6 +293,8 @@ function createHud() {
   const hand = add(page.hud, "span", "bowling-hand");
   hand.setAttribute("aria-hidden", "true");
   hand.innerHTML = '<svg viewBox="0 0 36 36" fill="none"><path d="M12 16V7a2.5 2.5 0 1 1 5 0v10-2a2.4 2.4 0 0 1 4.8 0v2a2.4 2.4 0 0 1 4.8 0v2a2.4 2.4 0 0 1 4.8 0v4.5c0 5-3.5 9-8.5 9h-2.7a8 8 0 0 1-6-2.8l-6-7.2a2.6 2.6 0 0 1 3.8-3.5l2 2.1" fill="#fff5df" stroke="#512e22" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 6 4 4m16 2 3-3M6 11H2" stroke="#512e22" stroke-width="2" stroke-linecap="round"/></svg>';
+  const tally = add(page.hud, "span", "bowling-tally");
+  tally.setAttribute("aria-hidden", "true");
   function setText(element, value) {
     if (element.textContent !== value) element.textContent = value;
   }
@@ -251,19 +303,26 @@ function createHud() {
     const { phase, results, deadline } = round;
     board.hidden = scoreboard.hidden = prompt.hidden = help.hidden = phase === "title" || phase === "done";
     if (board.hidden) {
-      hand.hidden = meter.hidden = true;
+      hand.hidden = meter.hidden = tally.hidden = true;
       return;
     }
     const practice = deadline === Infinity;
     const left = practice ? rules.ROUND_SECONDS : Math.max(0, Math.ceil(deadline - now));
-    const rollNumber = phase === "impact" ? results.length : results.length + 1;
-    setText(score, String(round.score));
+    const settling = phase === "impact";
+    const rollNumber = settling ? results.length : results.length + 1;
+    const count = lastShot?.pinIds.length ?? 0;
+    const strike = count === rules.pins.length;
+    const countAge = settling ? now - lastShot.impactAt : 0;
+    const countProgress = Math.max(0, Math.min(1, (countAge - 0.14) / 0.40));
+    setText(score, String(settling ? round.score - count + Math.floor(count * countProgress) : round.score));
+    score.classList.toggle("bowling-score-pop", settling && count > 0);
     setText(balls, `${rollNumber}/${rules.BALL_LIMIT}`);
     setText(timer, say({ zh: `${left} 秒`, en: `${left}s` }));
     timer.classList.toggle("bowling-urgent", left <= 10);
-    const count = lastShot?.pinIds.length;
-    const strike = count === rules.pins.length;
+    const gutter = lastShot?.gutter;
+    const gutterText = say({ zh: "沟球", en: "Gutter" });
     setText(frame, strike ? say({ zh: "全中！ · 10 瓶", en: "Strike! · 10 pins" })
+      : gutter ? gutterText
       : lastShot ? say({ zh: `第 ${results.length} 球 · 倒 ${count} 瓶`, en: `Ball ${results.length} · ${count} ${count === 1 ? "pin" : "pins"} down` })
         : phase === "roll" ? messages.roll
           : practice ? say({ zh: "第一球 · 练习", en: "Ball 1 · Practice" })
@@ -272,6 +331,14 @@ function createHud() {
       : practice ? say({ zh: "出球后开始计时", en: "Timer starts on release" })
         : say({ zh: "瞄准球道中间", en: "Aim down the middle" }));
     scoreboard.classList.toggle("bowling-strike", strike);
+    scoreboard.classList.toggle("bowling-strike-pop", settling && strike);
+    tally.hidden = !(settling && anchor && (count || gutter));
+    if (!tally.hidden) {
+      setText(tally, gutter ? gutterText : say({ zh: `+${count}`, en: `+${count}` }));
+      tally.style.left = `${anchor.x}%`;
+      tally.style.top = `${anchor.y}%`;
+      tally.classList.toggle("bowling-tally--gutter", gutter);
+    }
     const instruction = guide && guideMessages[phase];
     step.hidden = !instruction;
     if (instruction) setText(step, phase === "aim"
@@ -309,10 +376,13 @@ function start() {
     if (bare) return;
     const now = clock.time;
     commit(rules.atTime(round, now));
-    const anchor = show(round, now, elapsed, { reduced: motion.matches, guide });
+    const anchor = show(round, now, elapsed, { reduced: motion.matches, guide, plan: lastImpact });
     showHud(now, anchor);
   }
-  everyFrame(clock, draw, page.root, cancelInput);
+  everyFrame(clock, draw, page.root, () => {
+    cancelInput();
+    stopRollSound();
+  });
 
   if (isLocal || new URLSearchParams(location.search).has("test")) {
     window.gameTest = {
