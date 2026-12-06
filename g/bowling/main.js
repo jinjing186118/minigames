@@ -127,7 +127,7 @@ function listen() {
       if (held === event.pointerId) cancelInput();
     });
   }
-  const bowlKey = (event) => event.code === "Space" || event.code === "Enter";
+  const bowlKey = (event) => event.code === "Space" || event.key === "Enter";
   const onControl = (node) => node instanceof Element && node.closest("a, button, input, textarea, select, [contenteditable]");
   addEventListener("keydown", (event) => {
     if (!bowlKey(event)) return;
