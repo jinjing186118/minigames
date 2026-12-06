@@ -8,10 +8,21 @@ page's title, text, game list and links are written here. Run after changing any
     python3 tools/build.py --check  # fail if a written page is out of date
 
 Only the standard library is used. The written files are committed: the repository stays the site.
+
+It also writes single-game sites: a keyword domain whose home page is one game, written from
+sites/<domain>/ into sites/<domain>/out/ (not committed), ready to deploy as it is.
+Steps: docs/new-keyword-site.md.
+
+    python3 tools/build.py --site sites/<domain>           # write sites/<domain>/out/
+    python3 tools/build.py --site sites/<domain> --check   # fail if out/ is out of date
+    python3 tools/build.py --site sites/<domain> --out DIR # write somewhere else, e.g. a deploy repo
 """
+import argparse
 import html
 import json
+import os
 import posixpath
+import re
 import sys
 from pathlib import Path
 from urllib.parse import urlparse
@@ -55,6 +66,13 @@ LEGAL_DESCRIPTIONS = {
 
 def esc(text):
     return html.escape(text, quote=True)
+
+
+def generated(site):
+    """The note at the top of a written page. A single-game site names its own sources."""
+    if "_source" not in site:
+        return GENERATED
+    return f"<!-- Written by tools/build.py from {site['_source']}. Edit those files and run it again. -->"
 
 
 def load():
@@ -137,7 +155,7 @@ def head(site, lang, d, *, title, description, alternates, css, image=None, json
         f'<script type="application/ld+json">{json.dumps(item, ensure_ascii=False)}</script>\n' for item in jsonld
     )
     return (
-        f'<!doctype html>\n<html lang="{HTML_LANG[lang]}"{data_alt}>\n{GENERATED}\n<head>\n'
+        f'<!doctype html>\n<html lang="{HTML_LANG[lang]}"{data_alt}>\n{generated(site)}\n<head>\n'
         '<meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n'
         f"<title>{esc(title)}</title>\n"
@@ -291,7 +309,7 @@ def game_page(site, games, game, lang):
     )
 
 
-def legal_page(site, page):
+def legal_page(site, page, body_path=None, alternates=None, description=None):
     d = page_dir(page, "en")
     name = site["name"]["en"]
     email = site.get("contactEmail", "")
@@ -305,15 +323,15 @@ def legal_page(site, page):
         "email_sentence": f' You can also email <a href="mailto:{esc(email)}">{esc(email)}</a>.' if email else "",
         "email_item": f'<li>Email: <a href="mailto:{esc(email)}">{esc(email)}</a></li>\n' if email else "",
     }
-    body = (SRC / "content" / "pages" / f"{page}.en.html").read_text()
+    body = (body_path or SRC / "content" / "pages" / f"{page}.en.html").read_text()
     for key, value in fill.items():
         body = body.replace("{{" + key + "}}", value)
-    alternates = {"en": d}
+    alternates = {"en": d} if alternates is None else alternates
     return (
         head(
             site, "en", d,
             title=f'{LEGAL_TITLES[page].format(name=name)} | {name}',
-            description=LEGAL_DESCRIPTIONS[page].format(name=name),
+            description=description or LEGAL_DESCRIPTIONS[page].format(name=name),
             alternates=alternates,
             css=["kit/page.css"],
         )
@@ -325,19 +343,20 @@ def legal_page(site, page):
     )
 
 
-def not_found_page(site):
+def not_found_page(site, back="See all games", zh=True):
     # Served for any missing address, so links are absolute from the site root.
     base = base_path(site)
     name = site["name"]["en"]
+    zh_line = f'<p lang="zh-Hans">{T["not_found"]["zh"]}。<a href="{base}zh/">看看全部游戏</a>。</p>' if zh else ""
     return (
-        f'<!doctype html>\n<html lang="en">\n{GENERATED}\n<head>\n<meta charset="utf-8">\n'
+        f'<!doctype html>\n<html lang="en">\n{generated(site)}\n<head>\n<meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
         f'<title>{T["not_found"]["en"]} | {esc(name)}</title>\n<meta name="robots" content="noindex">\n'
         f'<link rel="icon" href="data:,">\n<link rel="stylesheet" href="{base}kit/page.css">\n</head>\n<body>\n'
         f'<header class="top"><a class="top__name" href="{base}">{esc(name)}</a></header>\n'
         f'<main class="article"><h1>{T["not_found"]["en"]}</h1>'
-        f'<p>This page does not exist. <a href="{base}">See all games</a>.</p>'
-        f'<p lang="zh-Hans">{T["not_found"]["zh"]}。<a href="{base}zh/">看看全部游戏</a>。</p></main>\n'
+        f'<p>This page does not exist. <a href="{base}">{esc(back)}</a>.</p>'
+        f"{zh_line}</main>\n"
         "</body>\n</html>\n"
     )
 
@@ -372,10 +391,10 @@ def sitemap(site, games):
     )
 
 
-def site_config(site):
+def site_config(site, source="site/site.json"):
     data = {key: site[key] for key in ("name", "origin", "xHandle", "gamesPerSeason")}
     return (
-        "// Written by tools/build.py from site/site.json. Edit that file and run it again.\n"
+        f"// Written by tools/build.py from {source}. Edit that file and run it again.\n"
         f"export const site = {json.dumps(data, ensure_ascii=False, indent=2)};\n\n"
         "// Absolute URL of the site root, with a trailing slash.\n"
         "export function siteRoot() {\n"
@@ -385,10 +404,13 @@ def site_config(site):
     )
 
 
-def catalog(games):
+def catalog(games, source="site/games.json", paths=None):
+    """paths: {slug: address of its page}, when a game is not at g/<slug>/ (single-game sites)."""
     published = [{key: game[key] for key in ("slug", "released", "name", "pitch")} for game in games]
+    for entry in published if paths else ():
+        entry["path"] = paths[entry["slug"]]
     return (
-        "// Written by tools/build.py from site/games.json. Edit that file and run it again.\n"
+        f"// Written by tools/build.py from {source}. Edit that file and run it again.\n"
         "// Published games, oldest first. Season and number are derived from the position.\n"
         'import { site } from "./site.config.js";\n\n'
         f"const published = {json.dumps(published, ensure_ascii=False, indent=2)};\n\n"
@@ -397,13 +419,26 @@ def catalog(games):
         "  number: index + 1,\n"
         "  season: Math.floor(index / site.gamesPerSeason) + 1,\n"
         "  numberInSeason: (index % site.gamesPerSeason) + 1,\n"
-        "  path: `g/${game.slug}/`,\n"
-        "  cover: `g/${game.slug}/cover.webp`,\n"
+        + ("" if paths else "  path: `g/${game.slug}/`,\n")
+        + "  cover: `g/${game.slug}/cover.webp`,\n"
         "}));\n\n"
         "export function findGame(slug) {\n"
         "  return catalog.find((game) => game.slug === slug) ?? null;\n"
         "}\n"
     )
+
+
+def robots(site, hidden=()):
+    """hidden: folders kept off crawlers. GitHub Pages serves the whole repository of the main
+    site, so the sources its pages are written from would otherwise be found as duplicate pages."""
+    disallow = "".join(f"Disallow: /{path}/\n" for path in hidden)
+    return f"User-agent: *\nAllow: /\n{disallow}\nSitemap: {root_url(site)}sitemap.xml\n"
+
+
+def cname(site):
+    """GitHub Pages reads the custom domain from a CNAME file at the root."""
+    host = urlparse(site["origin"]).hostname or ""
+    return host + "\n" if host and not host.endswith("github.io") else None
 
 
 def outputs():
@@ -416,40 +451,335 @@ def outputs():
     for page in LEGAL:
         files[page_dir(page, "en") + "index.html"] = legal_page(site, page)
     files["404.html"] = not_found_page(site)
-    # GitHub Pages serves the whole repository: keep crawlers off the sources the pages are
-    # written from, or the same text would be found twice.
-    files["robots.txt"] = (
-        "User-agent: *\nAllow: /\n"
-        + "".join(f"Disallow: /{path}/\n" for path in ("site", "sites", "tools", "docs", ".agents"))
-        + f"\nSitemap: {root_url(site)}sitemap.xml\n"
-    )
+    files["robots.txt"] = robots(site, hidden=("site", "sites", "tools", "docs", ".agents"))
     files["sitemap.xml"] = sitemap(site, games)
-    host = urlparse(site["origin"]).hostname or ""
-    if host and not host.endswith("github.io"):
-        files["CNAME"] = host + "\n"
+    if cname(site):
+        files["CNAME"] = cname(site)
     return files
 
 
-def main():
-    check = "--check" in sys.argv[1:]
+# ---- Single-game sites ---------------------------------------------------------------------------
+# A keyword domain whose home page is one game: the game fills the first screen, its article and
+# more games follow below, and that first screen never changes. Written from sites/<domain>/
+# (English only) into a folder that is deployed as it is. Steps: docs/new-keyword-site.md.
+
+GAME_TEXT = ("name", "pitch", "keyword", "title", "description", "h1", "category")
+SINGLE_ABOUT = "About {name}: who makes it and how to reach us."
+
+
+def fail(message):
+    sys.exit(f"build.py: {message}")
+
+
+def english(value):
+    """A single-game site writes plain English strings; the shared parts read {lang: text}."""
+    return {"en": value} if isinstance(value, str) else value
+
+
+def single_load(site_dir):
+    site = json.loads((site_dir / "site.json").read_text())
+    site["_source"] = os.path.relpath(site_dir, ROOT) + "/"
+    site["name"], site["tagline"] = english(site["name"]), english(site["tagline"])
+    site.setdefault("gamesPerSeason", 10)  # catalog.js reads it; a single-game site shows no season
+    home = site["homeGame"]
+    games = [home] + site.get("games", [])
+    for game in games:
+        label = "homeGame" if game is home else game.get("slug", "a game in games")
+        if ("local" in game) == ("iframe" in game):
+            fail(f'{label}: give either "local" (a folder in g/) or "iframe" (an https:// address)')
+        if "local" in game:
+            game.setdefault("slug", game["local"])
+            if game["slug"] != game["local"]:
+                fail(f'{label}: the slug of a local game is its folder name, "{game["local"]}"')
+            if not (ROOT / "g" / game["local"] / "main.js").exists():
+                fail(f'{label}: there is no game in g/{game["local"]}/')
+        elif not game["iframe"].startswith("https://"):
+            fail(f"{label}: the iframe address must start with https://")
+        if not re.fullmatch(r"\d+(\.\d+)?/\d+(\.\d+)?", game.get("aspect", "16/9")):
+            fail(f'{label}: aspect is written like "16/9"')
+        missing = [key for key in ("slug",) + GAME_TEXT if key not in game]
+        if missing:
+            fail(f"{label}: missing " + ", ".join(missing))
+        for key in GAME_TEXT:
+            game[key] = english(game[key])
+        game.setdefault("released", site["updated"])
+        game["dir"] = "" if game is home else f"g/{game['slug']}/"
+        text = site_dir / "content" / ("home.en.html" if game is home else f"games/{game['slug']}.en.html")
+        if not text.exists():
+            fail(f"{label}: write its text in {os.path.relpath(text, ROOT)}")
+        game["content"] = {"en": text.read_text()}
+        has_cover = "local" in game or (site_dir / "covers" / f"{game['slug']}.webp").exists()
+        game["cover"] = f"g/{game['slug']}/cover.webp" if has_cover else None
+    slugs = [game["slug"] for game in games]
+    if len(set(slugs)) != len(slugs):
+        fail("two games have the same slug")
+    # Related games are games of the main site, linked there by their full address.
+    main_site, main_games = load()
+    by_slug = {game["slug"]: game for game in main_games}
+    related = []
+    for slug in site.get("related", []):
+        if slug not in by_slug:
+            fail(f'related: "{slug}" is not in site/games.json')
+        game = by_slug[slug]
+        related.append(
+            {
+                "name": game["name"],
+                "pitch": game["pitch"],
+                "keyword": game["keyword"],
+                "href": root_url(main_site) + page_dir("game", "en", slug),
+                "cover": f"related/{slug}.webp",
+                "picture": ROOT / "g" / slug / "cover.webp",
+            }
+        )
+    return site, games, related
+
+
+def single_card(item, d):
+    """A game of this site, or a related game of the main site (which has a full href)."""
+    href = item["href"] if "href" in item else rel(d, item["dir"])
+    name = item["name"]["en"]
+    picture = (
+        f'<img src="{esc(rel(d, item["cover"]))}" alt="{esc(name)} – {esc(item["keyword"]["en"])}" '
+        'loading="lazy" width="600" height="600">'
+        if item["cover"]
+        else ""
+    )
+    return (
+        f'<li><a class="game-card" href="{esc(href)}">{picture}<strong>{esc(name)}</strong>'
+        f'<span class="game-card__pitch">{esc(item["pitch"]["en"])}</span></a></li>'
+    )
+
+
+def game_column(game):
+    """The first screen: a game of this repository, or a game of another site in an iframe."""
+    if "local" in game:
+        return '<div id="game" class="game"></div>\n'
+    width, height = game.get("aspect", "16/9").split("/")
+    return (
+        f'<div class="game game--frame" style="--aspect: {width} / {height}">'
+        f'<iframe src="{esc(game["iframe"])}" title="{esc(game["name"]["en"])}" '
+        'allow="autoplay; fullscreen; gamepad; clipboard-write" allowfullscreen></iframe></div>\n'
+    )
+
+
+def single_page(site, games, related, game):
+    """The home page (the home game, d = "") or the page of another game of the site."""
+    d = game["dir"]
+    home = games[0]
+    name = site["name"]["en"]
+    url = root_url(site) + d
+    video = {
+        "@context": "https://schema.org",
+        "@type": "VideoGame",
+        "name": game["name"]["en"],
+        "url": url,
+        "description": game["description"]["en"],
+        "image": root_url(site) + game["cover"] if game["cover"] else None,
+        "genre": game["category"]["en"],
+        "gamePlatform": "Web browser",
+        "applicationCategory": "Game",
+        "inLanguage": "en",
+        "datePublished": game["released"],
+    }
+    video = {key: value for key, value in video.items() if value is not None}
+    if d:
+        title = f'{game["title"]["en"]} | {name}'
+        crumbs = (
+            f'<nav class="crumbs" aria-label="Breadcrumb"><a href="{esc(rel(d, ""))}">{esc(name)}</a> › '
+            f'<span aria-current="page">{esc(game["name"]["en"])}</span></nav>\n'
+        )
+        first = {
+            "@context": "https://schema.org",
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+                {"@type": "ListItem", "position": 1, "name": name, "item": root_url(site)},
+                {"@type": "ListItem", "position": 2, "name": game["name"]["en"], "item": url},
+            ],
+        }
+    else:
+        # The keyword domain is the brand, so the home title is written whole in site.json.
+        # A breadcrumb needs two levels; the home page has one, so it says what the site is.
+        title = game["title"]["en"]
+        crumbs = ""
+        first = {
+            "@context": "https://schema.org",
+            "@type": "WebSite",
+            "name": name,
+            "url": root_url(site),
+            "description": site["tagline"]["en"],
+            "inLanguage": "en",
+        }
+    others = ([home] if d else []) + [other for other in reversed(games[1:]) if other is not game] + related
+    more = (
+        f'<section class="more"><h2>{T["more_games"]["en"]}</h2>\n<ul class="shelf">\n'
+        + "\n".join(single_card(other, d) for other in others)
+        + "\n</ul></section>\n"
+        if others
+        else ""
+    )
+    css = ["kit/page.css", "kit/game.css"]
+    scripts = ""
+    if "local" in game:
+        slug = game["local"]
+        css.append(f"g/{slug}/{slug}.css")
+        scripts = (
+            f'<script src="{esc(rel(d, "kit/vendor/three.min.js"))}"></script>\n'
+            f'<script type="module" src="{esc(rel(d, f"g/{slug}/main.js"))}"></script>\n'
+        )
+    body_class = "game-page game-page--single" + ("" if d else " game-page--home")
+    return (
+        head(
+            site, "en", d,
+            title=title,
+            description=game["description"]["en"],
+            alternates={},
+            css=css,
+            image=game["cover"],
+            jsonld=[first, video],
+        )
+        + f'<body class="{body_class}">\n<main>\n'
+        + game_column(game)
+        + '<div class="sheet">\n<article class="article">\n'
+        + crumbs
+        + f'<h1>{esc(game["h1"]["en"])}</h1>\n'
+        + f'{game["content"]["en"].strip()}\n'
+        + more
+        + "</article>\n</div>\n</main>\n"
+        + '<div class="sheet">\n' + footer(site, "en", d, {}) + "</div>\n"
+        + scripts
+        + "</body>\n</html>\n"
+    )
+
+
+def single_sitemap(site, games):
+    root = root_url(site)
+    newest = max([site["updated"]] + [game["released"] for game in games])
+    rows = [("", newest)] + [(game["dir"], game["released"]) for game in games[1:]]
+    rows += [(page_dir(page, "en"), site["updated"]) for page in LEGAL]
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        + "\n".join(f"  <url>\n    <loc>{root + path}</loc>\n    <lastmod>{lastmod}</lastmod>\n  </url>" for path, lastmod in rows)
+        + "\n</urlset>\n"
+    )
+
+
+def copies(src, dst, skip=()):
+    """{written path: source file} for every file under src, leaving out dotfiles and `skip`."""
+    files = {}
+    for path in sorted(src.rglob("*")):
+        parts = path.relative_to(src).parts
+        if path.is_file() and path.name not in skip and not any(part.startswith(".") for part in parts):
+            files[posixpath.join(dst, *parts)] = path
+    return files
+
+
+def single_outputs(site_dir):
+    site, games, related = single_load(site_dir)
+    source = site["_source"] + "site.json"
+    local = [game for game in games if "local" in game]
+    files = {
+        "site.config.js": site_config(site, source),
+        "catalog.js": catalog(local, source, paths={game["slug"]: game["dir"] for game in local}),
+    }
+    for game in games:
+        files[game["dir"] + "index.html"] = single_page(site, games, related, game)
+    for page in LEGAL:
+        own = site_dir / "content" / "pages" / f"{page}.en.html"
+        files[page_dir(page, "en") + "index.html"] = legal_page(
+            site, page,
+            body_path=own if own.exists() else None,
+            alternates={},
+            description=SINGLE_ABOUT.format(name=site["name"]["en"]) if page == "about" else None,
+        )
+    files["404.html"] = not_found_page(site, back=f'Play {games[0]["name"]["en"]}', zh=False)
+    files["robots.txt"] = robots(site)
+    files["sitemap.xml"] = single_sitemap(site, games)
+    files[".nojekyll"] = ""
+    if cname(site):
+        files["CNAME"] = cname(site)
+    # The game code and the shared kit, copied as they are; a local game's page is the one above.
+    files.update(copies(ROOT / "kit", "kit"))
+    for game in local:
+        files.update(copies(ROOT / "g" / game["local"], f"g/{game['local']}", skip=("index.html",)))
+    for game in games:
+        if "iframe" in game and game["cover"]:
+            files[game["cover"]] = site_dir / "covers" / f"{game['slug']}.webp"
+    for item in related:
+        files[item["cover"]] = item["picture"]
+    return games, files
+
+
+def seo_notes(games):
+    """What to fix before the site goes out: the keyword where it belongs, lengths, words."""
+    for game in games:
+        where = "home page" if not game["dir"] else game["dir"]
+        keyword = game["keyword"]["en"].lower()
+        notes = [f"the keyword is not in the {key}" for key in ("title", "h1", "description") if keyword not in game[key]["en"].lower()]
+        text = html.unescape(re.sub(r"<[^>]+>", " ", game["content"]["en"]))
+        words = len(text.split())
+        if words < 800:
+            notes.append("write 800+ words")
+        if not 120 <= len(game["description"]["en"]) <= 160:
+            notes.append(f'description is {len(game["description"]["en"])} characters, write 150-160')
+        print(f'  {where}: {words} words, "{keyword}" ×{text.lower().count(keyword)}' + "".join(f"; {note}" for note in notes))
+
+
+def write(files, out, check):
+    """Writes what changed (text or a source file to copy) and returns the paths that did."""
     stale = []
-    for path, content in outputs().items():
-        target = ROOT / path
-        if target.exists() and target.read_text() == content:
+    for path, content in files.items():
+        target = out / path
+        if isinstance(content, Path):
+            content = content.read_bytes()
+        if target.exists() and (target.read_bytes() if isinstance(content, bytes) else target.read_text()) == content:
             continue
         stale.append(path)
         if not check:
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(content)
-    if check:
+            if isinstance(content, bytes):
+                target.write_bytes(content)
+            else:
+                target.write_text(content)
+    return stale
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Write the pages of the site, or of a single-game site.")
+    parser.add_argument("--check", action="store_true", help="write nothing; fail if a written file is out of date")
+    parser.add_argument("--site", help="a single-game site folder, e.g. sites/example-game.com")
+    parser.add_argument("--out", help="where to write the single-game site (default: <site>/out)")
+    args = parser.parse_args()
+    if args.out and not args.site:
+        parser.error("--out needs --site")
+    games = None
+    if args.site:
+        site_dir = Path(args.site)
+        if not site_dir.is_absolute() and not site_dir.exists():
+            site_dir = ROOT / site_dir
+        site_dir = site_dir.resolve()
+        if not (site_dir / "site.json").exists():
+            fail(f"there is no site.json in {args.site}")
+        out = Path(args.out).resolve() if args.out else site_dir / "out"
+        if (out == ROOT or ROOT in out.parents) and site_dir not in out.parents:
+            fail("--out must be outside this repository or inside the site folder")
+        games, files = single_outputs(site_dir)
+        command = f"python3 tools/build.py --site {args.site}" + (f" --out {args.out}" if args.out else "")
+    else:
+        files, out, command = outputs(), ROOT, "python3 tools/build.py"
+    stale = write(files, out, args.check)
+    if args.check:
         if stale:
-            print("Out of date, run python3 tools/build.py:\n  " + "\n  ".join(stale))
+            print(f"Out of date, run {command}:\n  " + "\n  ".join(stale))
             sys.exit(1)
         print("All pages are up to date.")
     else:
         print(f"Wrote {len(stale)} file(s)." + ("" if stale else " Nothing changed."))
         for path in stale:
             print("  " + path)
+        if games:
+            print(f"Site written to {out}\nSearch notes:")
+            seo_notes(games)
 
 
 if __name__ == "__main__":
