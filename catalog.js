@@ -35,8 +35,8 @@ const published = [
       "zh": "保龄球"
     },
     "pitch": {
-      "en": "Ten balls. Sixty seconds. How many pins can you knock down?",
-      "zh": "60 秒，10 球。看看你能击倒多少个球瓶？"
+      "en": "Up to ten balls in a minute. Pick your line, time your release, and knock down as many pins as you can.",
+      "zh": "60 秒内最多投 10 球。看准方向，掌握松手时机，尽量多击倒球瓶。"
     }
   }
 ];
