@@ -182,7 +182,7 @@ const messages = {
 
 const guideMessages = {
   aim: say({ zh: "箭头指向中间时，点一下", en: "Tap when the arrow points down the middle" }),
-  ready: say({ zh: "按住蓄力，到绿色区域松手", en: "Hold, then release in the green zone" }),
+  ready: say({ zh: "按住蓄力，到绿色区域松手", en: "Hold; release in green" }),
   power: messages.power,
 };
 
@@ -228,13 +228,7 @@ function createHud() {
   const frame = add(scoreboard, "span", "bowling-frame");
   const tip = add(scoreboard, "span", "bowling-tip");
   const prompt = add(page.hud, "div", "bowling-prompt");
-  const step = add(prompt, "span", "bowling-step");
-  const status = add(prompt, "p", "bowling-status");
-  status.setAttribute("role", "status");
-  const hand = add(page.hud, "span", "bowling-hand");
-  hand.setAttribute("aria-hidden", "true");
-  hand.innerHTML = '<svg viewBox="0 0 36 36" fill="none"><path d="M12 16V7a2.5 2.5 0 1 1 5 0v10-2a2.4 2.4 0 0 1 4.8 0v2a2.4 2.4 0 0 1 4.8 0v2a2.4 2.4 0 0 1 4.8 0v4.5c0 5-3.5 9-8.5 9h-2.7a8 8 0 0 1-6-2.8l-6-7.2a2.6 2.6 0 0 1 3.8-3.5l2 2.1" fill="#fff5df" stroke="#512e22" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 6 4 4m16 2 3-3M6 11H2" stroke="#512e22" stroke-width="2" stroke-linecap="round"/></svg>';
-  const meter = add(page.hud, "div", "bowling-meter");
+  const meter = add(prompt, "div", "bowling-meter");
   add(meter, "span", "bowling-meter-label", say({ zh: "力度", en: "Power" }));
   const track = add(meter, "div", "bowling-track");
   track.setAttribute("aria-hidden", "true");
@@ -242,7 +236,13 @@ function createHud() {
   zone.style.left = `${(rules.SWEET_SPOT - rules.SWEET_WIDTH) * 100}%`;
   zone.style.width = `${rules.SWEET_WIDTH * 200}%`;
   const needle = add(track, "div", "bowling-needle");
+  const step = add(prompt, "span", "bowling-step");
+  const status = add(prompt, "p", "bowling-status");
+  status.setAttribute("role", "status");
   const keys = add(prompt, "span", "bowling-keys");
+  const hand = add(page.hud, "span", "bowling-hand");
+  hand.setAttribute("aria-hidden", "true");
+  hand.innerHTML = '<svg viewBox="0 0 36 36" fill="none"><path d="M12 16V7a2.5 2.5 0 1 1 5 0v10-2a2.4 2.4 0 0 1 4.8 0v2a2.4 2.4 0 0 1 4.8 0v2a2.4 2.4 0 0 1 4.8 0v4.5c0 5-3.5 9-8.5 9h-2.7a8 8 0 0 1-6-2.8l-6-7.2a2.6 2.6 0 0 1 3.8-3.5l2 2.1" fill="#fff5df" stroke="#512e22" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 6 4 4m16 2 3-3M6 11H2" stroke="#512e22" stroke-width="2" stroke-linecap="round"/></svg>';
   function setText(element, value) {
     if (element.textContent !== value) element.textContent = value;
   }

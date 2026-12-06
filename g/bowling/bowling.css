@@ -169,11 +169,13 @@
 
 .bowling-prompt {
   position: absolute;
-  inset-inline: 3cqw;
-  bottom: max(4.5cqw, env(safe-area-inset-bottom));
+  inset: 0;
   display: grid;
+  align-content: end;
   justify-items: center;
   gap: 5px;
+  padding-inline: 3cqw;
+  padding-bottom: max(4.5cqw, env(safe-area-inset-bottom));
   text-align: center;
 }
 
@@ -329,12 +331,23 @@
   }
 }
 
-@media (max-height: 360px) {
-  .bowling-step {
-    display: none;
+@media (max-height: 500px) {
+  .bowling-prompt {
+    padding-bottom: max(6px, env(safe-area-inset-bottom));
   }
 
   .bowling-meter {
-    top: 79%;
+    position: static;
+    transform: none;
+  }
+
+  .bowling-status {
+    padding-block: 5px;
+  }
+}
+
+@media (max-height: 360px) {
+  .bowling-step {
+    display: none;
   }
 }
