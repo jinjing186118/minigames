@@ -428,8 +428,11 @@ def catalog(games, source="site/games.json", paths=None):
     )
 
 
-def robots(site):
-    return f"User-agent: *\nAllow: /\n\nSitemap: {root_url(site)}sitemap.xml\n"
+def robots(site, hidden=()):
+    """hidden: folders kept off crawlers. GitHub Pages serves the whole repository of the main
+    site, so the sources its pages are written from would otherwise be found as duplicate pages."""
+    disallow = "".join(f"Disallow: /{path}/\n" for path in hidden)
+    return f"User-agent: *\nAllow: /\n{disallow}\nSitemap: {root_url(site)}sitemap.xml\n"
 
 
 def cname(site):
@@ -448,7 +451,7 @@ def outputs():
     for page in LEGAL:
         files[page_dir(page, "en") + "index.html"] = legal_page(site, page)
     files["404.html"] = not_found_page(site)
-    files["robots.txt"] = robots(site)
+    files["robots.txt"] = robots(site, hidden=("site", "sites", "tools", "docs", ".agents"))
     files["sitemap.xml"] = sitemap(site, games)
     if cname(site):
         files["CNAME"] = cname(site)
