@@ -102,6 +102,13 @@ g/<slug>/           # one game; its address is also the address that gets shared
 - **Plan first:** small changes are done directly. For a new game or a change to shared code in
   `kit/`, show the plan and wait for agreement before writing code.
 
+## Course skills
+
+- Follow the `agentic-coding-skills` Devin plugin: use `r-piv-loop` for every ticket.
+- For a new game or feature, use `planning-and-slicing`; use `rules-and-context` when editing this file.
+- After a repeated mistake, use `system-evolution` to improve the responsible layer.
+- Course content lives in the private plugin; it is not copied into this repository.
+
 ## Commands
 
 - build: `python3 tools/build.py` · check that written pages are current: `python3 tools/build.py --check`
