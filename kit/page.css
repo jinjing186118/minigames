@@ -1,0 +1,193 @@
+/* What every page shares: header, footer, language links, game cards and readable text. */
+:root {
+  --text: #1d1b16;
+  --page: #f6efe3;
+  --muted: #e2d6c1;
+  --brand: #1f6fe5;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+}
+
+.top,
+.home,
+.article,
+.foot {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 0 16px;
+  box-sizing: border-box;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 14px;
+  padding-bottom: 14px;
+}
+
+.top__name {
+  color: inherit;
+  font-size: 22px;
+  font-weight: 900;
+  text-decoration: none;
+}
+
+.lang-switch {
+  display: inline-flex;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.lang-switch a {
+  padding: 6px 10px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.lang-switch a[aria-current="true"] {
+  background: var(--text);
+  color: #fff;
+}
+
+/* Game cards: the list on the home page and "More games" under a game */
+.shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+  gap: 18px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.game-card {
+  display: grid;
+  gap: 4px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.game-card img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 12px;
+  background: var(--muted);
+  object-fit: cover;
+}
+
+.game-card__number {
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  opacity: 0.55;
+}
+
+.game-card strong {
+  font-size: 17px;
+}
+
+.game-card__pitch {
+  font-size: 13px;
+  line-height: 1.4;
+  opacity: 0.75;
+}
+
+/* Under a game the text sits on its own light band, whatever colour the game page is. */
+.sheet {
+  background: var(--page);
+  color: var(--text);
+}
+
+/* Readable text: game descriptions and the about, privacy, terms and contact pages */
+.article {
+  max-width: 720px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  font-size: 17px;
+  line-height: 1.65;
+}
+
+.article h1 {
+  margin: 18px 0 14px;
+  font-size: 30px;
+  line-height: 1.2;
+}
+
+.article h2 {
+  margin: 34px 0 10px;
+  font-size: 22px;
+  line-height: 1.3;
+}
+
+.article h3 {
+  margin: 22px 0 6px;
+  font-size: 18px;
+}
+
+.article p,
+.article ul,
+.article ol {
+  margin: 0 0 14px;
+}
+
+.article li {
+  margin-bottom: 6px;
+}
+
+.article a {
+  color: var(--brand);
+}
+
+.article kbd {
+  padding: 1px 6px;
+  border: 1px solid #c9bba3;
+  border-radius: 4px;
+  background: #fff;
+  font: inherit;
+  font-size: 0.85em;
+}
+
+.crumbs {
+  margin-top: 18px;
+  font-size: 14px;
+  opacity: 0.75;
+}
+
+.crumbs a {
+  color: inherit;
+}
+
+.more {
+  margin-top: 34px;
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding-top: 40px;
+  padding-bottom: 32px;
+  font-size: 14px;
+}
+
+.foot p {
+  margin: 0;
+}
+
+.foot a {
+  color: inherit;
+}
+
+.foot__name {
+  opacity: 0.6;
+}

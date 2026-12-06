@@ -1,10 +1,12 @@
-// Site-wide settings. Everything that depends on the domain, the X account
-// or the season length is read from here.
+// Written by tools/build.py from site/site.json. Edit that file and run it again.
 export const site = {
-  name: { zh: "小游戏站", en: "Mini Games" }, // placeholder until a name is chosen
-  origin: "https://jinjing186118.github.io/minigames", // where the site is published; empty means "wherever the site is served from"
-  xHandle: "jinjing186118",
-  gamesPerSeason: 100,
+  "name": {
+    "en": "Desk Break Games",
+    "zh": "Desk Break Games"
+  },
+  "origin": "https://deskbreakgames.games",
+  "xHandle": "jinjing186118",
+  "gamesPerSeason": 10
 };
 
 // Absolute URL of the site root, with a trailing slash.

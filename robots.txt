@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /site/
+Disallow: /sites/
+Disallow: /tools/
+Disallow: /docs/
+Disallow: /.agents/
+
+Sitemap: https://deskbreakgames.games/sitemap.xml

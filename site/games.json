@@ -1,0 +1,66 @@
+[
+  {
+    "slug": "fill",
+    "released": "2026-11-16",
+    "category": {
+      "en": "Puzzle",
+      "zh": "益智"
+    },
+    "name": {
+      "en": "Fill It to the Brim",
+      "zh": "倒满"
+    },
+    "pitch": {
+      "en": "Pour water as close to the brim as you can without spilling.",
+      "zh": "把水倒到离杯口尽可能近，但不能溢出来。"
+    },
+    "keyword": {
+      "en": "pour game",
+      "zh": "倒水游戏"
+    },
+    "title": {
+      "en": "Pour Game – Fill It to the Brim Online",
+      "zh": "倒水游戏：倒满，在线免费玩"
+    },
+    "description": {
+      "en": "Fill It to the Brim is a free pour game: hold to pour, let go to stop, and fill the glass as close to the brim as you can without spilling. One pour per round.",
+      "zh": "《倒满》是一款免费的倒水小游戏：按住倒水，松手就停，把杯子倒到离杯口尽可能近又不溢出。每局只能倒一次。"
+    },
+    "h1": {
+      "en": "Fill It to the Brim: the One-Pour Pour Game",
+      "zh": "倒满：只能倒一次的倒水游戏"
+    }
+  },
+  {
+    "slug": "mine",
+    "released": "2026-11-16",
+    "category": {
+      "en": "Arcade",
+      "zh": "街机"
+    },
+    "name": {
+      "en": "Dig for Gold",
+      "zh": "挖金矿"
+    },
+    "pitch": {
+      "en": "Thirty seconds, one pick. The deeper you dig, the richer the gold.",
+      "zh": "30 秒，一把镐。挖得越深，金子越值钱。"
+    },
+    "keyword": {
+      "en": "digging game",
+      "zh": "挖矿游戏"
+    },
+    "title": {
+      "en": "Digging Game – Dig for Gold in 30 Seconds",
+      "zh": "挖矿游戏：挖金矿，30 秒在线免费玩"
+    },
+    "description": {
+      "en": "Dig for Gold is a free online digging game: tap to swing your pick, dig as deep as you can in 30 seconds and bring up gold, diamonds and fossils. No download.",
+      "zh": "《挖金矿》是一款免费的在线挖矿游戏：点屏幕挥镐，30 秒内挖得越深越好，挖出金子、钻石和恐龙化石。不用下载。"
+    },
+    "h1": {
+      "en": "Dig for Gold: a 30-Second Digging Game",
+      "zh": "挖金矿：30 秒的挖矿游戏"
+    }
+  }
+]
