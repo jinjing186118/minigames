@@ -17,6 +17,9 @@ site/               # what the pages are written from: the only place to edit pa
   content/games/<slug>.<en|zh>.html   # the text under each game (how to play, tips, FAQ)
   content/pages/<page>.en.html        # about, privacy, terms, contact
 tools/build.py      # writes everything marked "Written by tools/build.py"; --check fails when stale
+sites/<domain>/     # a single-game keyword site (home page = one game): site.json, content/home.en.html
+  out/              # written by `build.py --site`, deployed as it is to its own domain; not committed
+docs/new-keyword-site.md   # how to launch a keyword site, from the domain to Search Console
 site.config.js, catalog.js          # written from site.json and games.json, read by the games at run time
 index.html, zh/index.html, home.css # the list of games and the season progress
 g/<slug>/index.html, zh/g/<slug>/index.html   # written game pages: head, game column, text, more games
@@ -28,7 +31,7 @@ kit/                # code shared by every game
   clock.js          # game time in seconds (createClock, everyFrame); can be driven by hand in tests
   stage3d.js        # WebGL view that lowers its own resolution on slow devices
   sound.js          # synthesized sound
-  share.js          # X post, follow and profile links
+  share.js          # X post, follow and profile links; the game's address is `path` in catalog.js
   telemetry.js      # record(name, detail) → gtag, and isLocal
   vendor/           # three.min.js, loaded as a classic script that sets window.THREE
 g/<slug>/           # one game; its address is also the address that gets shared
@@ -86,6 +89,9 @@ g/<slug>/           # one game; its address is also the address that gets shared
   `.agents/references/new-game.md`.
 - **Code a second game needs:** move it to `kit/`. Code only one game uses stays in `g/<slug>/`.
 - **A shared 3D helper** (lights, camera framing): `kit/stage3d.js`, next to `addDaylight`.
+- **A single-game keyword site:** a new `sites/<domain>/` copied from `sites/example-game.com/`;
+  game code stays in `g/<slug>/` (or the game is an iframe), page text in that folder. Steps:
+  `docs/new-keyword-site.md`.
 - **A site-wide setting:** a field in `site/site.json` (add it to `site_config()` in `build.py` if the
   games need it at run time).
 - **A new analytics event:** a `record("name", { game: SLUG, … })` call; no direct `gtag`.
@@ -105,6 +111,9 @@ g/<slug>/           # one game; its address is also the address that gets shared
 ## Commands
 
 - build: `python3 tools/build.py` · check that written pages are current: `python3 tools/build.py --check`
+- single-game site: `python3 tools/build.py --site sites/<domain>` writes `sites/<domain>/out/`
+  (`--check` to verify it, `--out DIR` to write into a deploy repository); serve it with
+  `python3 -m http.server 8752` from `out/`
 - run: `python3 -m http.server 8741`, then http://localhost:8741/ (ES modules do not load from `file://`)
 - install, lint, type-check, test: none exist. A game is checked in a browser through
   `window.gameTest`: `.agents/references/checking-a-game.md`.
@@ -112,5 +121,6 @@ g/<slug>/           # one game; its address is also the address that gets shared
 ## On-demand context
 
 - Adding a game → `.agents/references/new-game.md`
+- Launching a single-game keyword site → `docs/new-keyword-site.md`
 - Checking a game from a script, making a cover image → `.agents/references/checking-a-game.md`
 - What is not built yet → "Not done yet" in `README.md`

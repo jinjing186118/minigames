@@ -25,12 +25,29 @@ python3 -m http.server 8741
 
 Open it through a server; the pages use ES modules and do not work from `file://`.
 
+## A single-game site
+
+For a keyword domain whose home page is one game (the game fills the first screen, an article
+and more games follow), make a folder `sites/<domain>/` like `sites/example-game.com/`, then:
+
+```bash
+python3 tools/build.py --site sites/<domain>          # writes sites/<domain>/out/
+python3 tools/build.py --site sites/<domain> --check  # fails if out/ is out of date
+```
+
+`out/` is a complete static site (pages, game code, `kit/`, `robots.txt`, `sitemap.xml`, `CNAME`),
+deployed as it is to GitHub Pages or Cloudflare Pages; it is not committed. The game is one of
+this repository's games or an embeddable game of another site in an iframe. Steps from the domain
+to Search Console: `docs/new-keyword-site.md`.
+
 ## Layout
 
 | Path | What it is |
 | --- | --- |
 | `site/` | Site settings, games (oldest first) and page text. The only place to edit them. |
-| `tools/build.py` | Writes the pages, `site.config.js`, `catalog.js`, `robots.txt` and `sitemap.xml`. |
+| `tools/build.py` | Writes the pages, `site.config.js`, `catalog.js`, `robots.txt` and `sitemap.xml`; with `--site`, a single-game site. |
+| `sites/<domain>/` | A single-game keyword site: settings and page text; written into its `out/`. |
+| `docs/` | How to launch a keyword site. |
 | `index.html`, `zh/index.html`, `home.css` | The list of games and the season progress (written). |
 | `kit/` | Code shared by every game: page frame, languages, share links, clock, sound, 3D stage. |
 | `kit/vendor/` | three.js r149 (MIT, licence in `three.LICENSE`), served from the site itself. |
@@ -66,5 +83,6 @@ On localhost, or with `?test` in the address, a game exposes `window.gameTest`:
   Pages, the site is still served at https://jinjing186118.github.io/minigames/.
 - Analytics: the GA4 and PVUV.ai ids in `site/site.json` are empty, so nothing is sent yet.
 - Contact email in `site/site.json` is empty; the contact page shows only the X account.
-- Category pages, season recap page, and a single-game site template.
+- Category pages and season recap page.
+- No keyword site is live yet; `sites/example-game.com/` is only an example.
 - A script that creates a new game from a template.
