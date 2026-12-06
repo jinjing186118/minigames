@@ -4,7 +4,7 @@ export const site = {
     "en": "Desk Break Games",
     "zh": "Desk Break Games"
   },
-  "origin": "https://deskbreakgames.com",
+  "origin": "https://deskbreakgames.games",
   "xHandle": "jinjing186118",
   "gamesPerSeason": 10
 };
