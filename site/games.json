@@ -62,5 +62,37 @@
       "en": "Dig for Gold: a 30-Second Digging Game",
       "zh": "挖金矿：30 秒的挖矿游戏"
     }
+  },
+  {
+    "slug": "bowling",
+    "released": "2026-12-06",
+    "category": {
+      "en": "Sports",
+      "zh": "体育"
+    },
+    "name": {
+      "en": "Bowling",
+      "zh": "保龄球"
+    },
+    "pitch": {
+      "en": "Ten balls. Sixty seconds. How many pins can you knock down?",
+      "zh": "60 秒，10 球。看看你能击倒多少个球瓶？"
+    },
+    "keyword": {
+      "en": "bowling game",
+      "zh": "保龄球游戏"
+    },
+    "title": {
+      "en": "Bowling Game Online – 10 Balls in 60 Seconds",
+      "zh": "保龄球游戏：60 秒挑战 10 球"
+    },
+    "description": {
+      "en": "Play a free 3D bowling game in your browser. Lock your aim, hold and release to roll, and knock down as many pins as you can with ten balls in sixty seconds.",
+      "zh": "在线免费玩 3D 保龄球游戏：先锁定方向，再按住蓄力，松手出球。60 秒内最多投 10 球，挑战最多倒瓶和全中次数。"
+    },
+    "h1": {
+      "en": "Bowling Game: 10 Balls in 60 Seconds",
+      "zh": "保龄球游戏：60 秒挑战 10 球"
+    }
   }
 ]

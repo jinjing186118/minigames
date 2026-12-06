@@ -1,0 +1,157 @@
+.game {
+  --bowling-ink: #102b34;
+  --bowling-mint: #a6f4d7;
+  --bowling-warm: #ffe8cb;
+  background: var(--bowling-ink);
+}
+
+.game__title,
+.game__result {
+  background: linear-gradient(#102b34 9%, rgb(16 43 52 / 0.92) 24%, transparent 54%);
+  color: var(--bowling-warm);
+}
+
+.game__number {
+  color: var(--bowling-mint);
+  opacity: 1;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+}
+
+.game__name {
+  font-size: 14cqw;
+  letter-spacing: -0.055em;
+}
+
+.game__pitch {
+  color: #f1e5d2;
+}
+
+.game__play {
+  background: var(--bowling-mint);
+  color: var(--bowling-ink);
+  box-shadow: 0 1.2cqw 0 #298f7d;
+}
+
+.game__play:focus-visible,
+.game__view:focus-visible {
+  outline: 2px solid var(--bowling-mint);
+  outline-offset: 4px;
+}
+
+.game__view:focus-visible {
+  outline-offset: -2px;
+}
+
+.game__headline,
+.game__caption {
+  text-shadow: 0 1px 12px var(--bowling-ink);
+}
+
+.bowling-board,
+.bowling-dock {
+  position: absolute;
+  inset-inline: 4cqw;
+  box-sizing: border-box;
+  border: 1px solid #3d656b;
+  border-radius: 4cqw;
+  background: var(--bowling-ink);
+  color: var(--bowling-warm);
+  text-align: center;
+  box-shadow: 0 2cqw 5cqw rgb(0 0 0 / 0.2);
+}
+
+.bowling-board {
+  top: max(65px, calc(env(safe-area-inset-top) + 58px));
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 2.7cqw 1cqw;
+}
+
+.bowling-stat + .bowling-stat {
+  border-inline-start: 1px solid #3d656b;
+}
+
+.bowling-label {
+  display: block;
+  margin-bottom: 0.8cqw;
+  color: var(--bowling-mint);
+  font-size: max(10px, 2.9cqw);
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+
+.bowling-stat strong {
+  display: block;
+  font-size: 6.3cqw;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.bowling-urgent {
+  color: #ffb19d;
+}
+
+.bowling-dock {
+  bottom: max(5cqw, env(safe-area-inset-bottom));
+  display: grid;
+  align-content: center;
+  gap: 2.2cqw;
+  min-height: 20cqw;
+  padding: 3cqw 5cqw;
+}
+
+.bowling-status,
+.bowling-keys {
+  margin: 0;
+  line-height: 1.2;
+}
+
+.bowling-status {
+  font-size: 4.9cqw;
+  font-weight: 800;
+}
+
+.bowling-keys {
+  color: #c6d2ca;
+  font-size: 3.35cqw;
+}
+
+.bowling-strike {
+  border-color: var(--bowling-mint);
+  background: #174538;
+  color: var(--bowling-mint);
+}
+
+.bowling-meter {
+  position: relative;
+  margin-inline: 2cqw;
+  height: 3.6cqw;
+  border-radius: 2cqw;
+  background: #3a5960;
+}
+
+.bowling-zone,
+.bowling-needle {
+  position: absolute;
+  inset-block: 0;
+}
+
+.bowling-zone {
+  background: var(--bowling-mint);
+}
+
+.bowling-needle {
+  inset-block: -0.65cqw;
+  width: 0.9cqw;
+  border-radius: 1cqw;
+  background: #ffe8cb;
+  box-shadow: 0 0 0 1px var(--bowling-ink);
+  transform: translateX(-50%);
+}
+
+.game.bowling-cover {
+  width: 600px;
+  height: 600px;
+}
