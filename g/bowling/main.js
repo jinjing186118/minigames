@@ -8,19 +8,26 @@ import * as rules from "./rules.js";
 import { createBowlingScene } from "./scene.js";
 
 const SLUG = "bowling";
+const GUIDE_KEY = "bowling-guide-seen";
 const clock = createClock();
 const motion = matchMedia("(prefers-reduced-motion: reduce)");
 let round = { phase: "title", aim: 0 };
 let roundNumber = 0;
 let held = null;
 let bare = false;
+let guideSeen = false;
+try { guideSeen = localStorage.getItem(GUIDE_KEY) === "1"; } catch {}
+let guide = false;
+let lastShot = null;
 
 const page = openGamePage(SLUG, { onPlay: beginRound, onRetry: beginRound });
 if (page) start();
 
 function beginRound() {
   held = null;
-  round = rules.newRound(clock.time);
+  round = { ...rules.newRound(clock.time), deadline: Infinity };
+  guide = !guideSeen;
+  lastShot = null;
   roundNumber += 1;
   page.view.focus({ preventScroll: true });
   record(roundNumber === 1 ? "play" : "replay", { game: SLUG, round: roundNumber });
@@ -55,7 +62,17 @@ function commit(next) {
   const previous = round;
   round = next;
   if (previous === next) return;
-  if (next.results.length > previous.results.length) pinSound(next.results.at(-1));
+  if (next.results.length > previous.results.length) {
+    lastShot = next.shot ?? previous.shot;
+    pinSound(next.results.at(-1));
+    if (guide) {
+      guide = false;
+      if (!guideSeen) {
+        guideSeen = true;
+        try { localStorage.setItem(GUIDE_KEY, "1"); } catch {}
+      }
+    }
+  }
   if (next.phase !== "done" || previous.phase === "done") return;
   held = null;
   const { score, strikes, endedBy, results } = next;
@@ -85,8 +102,10 @@ function press(now) {
 }
 
 function release(now) {
-  const next = rules.release(round, now);
+  let next = rules.release(round, now);
   if (next.phase === "roll" && round.phase === "power") {
+    if (next.deadline === Infinity) next = { ...next, deadline: next.shot.beganAt + rules.ROUND_SECONDS };
+    lastShot = null;
     ping(78 + next.shot.power * 56, { length: 0.34, level: 0.15, wave: "triangle" });
   }
   commit(next);
@@ -154,11 +173,31 @@ function listen() {
 }
 
 const messages = {
-  aim: say({ zh: "点击锁定方向", en: "Tap to lock your aim" }),
+  aim: say({ zh: "点一下，锁定方向", en: "Tap to lock your aim" }),
   ready: say({ zh: "按住开始蓄力", en: "Hold to build power" }),
-  power: say({ zh: "到绿色区域时松手", en: "Release in the mint zone" }),
+  power: say({ zh: "到绿色区域时松手", en: "Release in the green zone" }),
   roll: say({ zh: "球已出手", en: "Ball away" }),
+  impact: say({ zh: "准备下一球", en: "Resetting the pins…" }),
 };
+
+const guideMessages = {
+  aim: say({ zh: "箭头指向中间时，点一下", en: "Tap when the arrow points down the middle" }),
+  ready: say({ zh: "按住蓄力，到绿色区域松手", en: "Hold, then release in the green zone" }),
+  power: messages.power,
+};
+
+function rollTip(shot) {
+  if (shot.power < rules.SWEET_SPOT - rules.SWEET_WIDTH) {
+    return say({ zh: "低于绿区，球向左弯。", en: "Below green: the ball hooked left." });
+  }
+  if (shot.power > rules.SWEET_SPOT + rules.SWEET_WIDTH) {
+    return say({ zh: "高于绿区，球向右弯。", en: "Above green: the ball hooked right." });
+  }
+  if (shot.pinIds.length === rules.pins.length) {
+    return say({ zh: "方向居中，绿区松手！", en: "Centered aim, green-zone release!" });
+  }
+  return say({ zh: "松手时机不错，下球瞄准中间。", en: "Good release. Aim closer to center." });
+}
 
 function createHud() {
   function add(parent, tag, className, value) {
@@ -169,6 +208,12 @@ function createHud() {
     return element;
   }
 
+  const help = add(page.hud, "button", "bowling-help", say({ zh: "帮助", en: "Help" }));
+  help.type = "button";
+  help.addEventListener("click", () => {
+    guide = !guide;
+    page.view.focus({ preventScroll: true });
+  });
   const board = add(page.hud, "div", "bowling-board");
   function stat(label) {
     const cell = add(board, "div", "bowling-stat");
@@ -177,47 +222,84 @@ function createHud() {
   }
   const score = stat(say({ zh: "总倒瓶数", en: "Pins" }));
   const balls = stat(say({ zh: "球数", en: "Balls" }));
-  const timer = stat(say({ zh: "剩余时间", en: "Time left" }));
-  const dock = add(page.hud, "div", "bowling-dock");
-  const status = add(dock, "p", "bowling-status");
+  const timer = stat(say({ zh: "时间", en: "Time" }));
+  const scoreboard = add(page.hud, "div", "bowling-scoreboard");
+  scoreboard.setAttribute("role", "status");
+  const frame = add(scoreboard, "span", "bowling-frame");
+  const tip = add(scoreboard, "span", "bowling-tip");
+  const prompt = add(page.hud, "div", "bowling-prompt");
+  const step = add(prompt, "span", "bowling-step");
+  const status = add(prompt, "p", "bowling-status");
   status.setAttribute("role", "status");
-  const meter = add(dock, "div", "bowling-meter");
-  meter.setAttribute("aria-hidden", "true");
-  const zone = add(meter, "div", "bowling-zone");
+  const hand = add(page.hud, "span", "bowling-hand");
+  hand.setAttribute("aria-hidden", "true");
+  hand.innerHTML = '<svg viewBox="0 0 36 36" fill="none"><path d="M12 16V7a2.5 2.5 0 1 1 5 0v10-2a2.4 2.4 0 0 1 4.8 0v2a2.4 2.4 0 0 1 4.8 0v2a2.4 2.4 0 0 1 4.8 0v4.5c0 5-3.5 9-8.5 9h-2.7a8 8 0 0 1-6-2.8l-6-7.2a2.6 2.6 0 0 1 3.8-3.5l2 2.1" fill="#fff5df" stroke="#512e22" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 6 4 4m16 2 3-3M6 11H2" stroke="#512e22" stroke-width="2" stroke-linecap="round"/></svg>';
+  const meter = add(page.hud, "div", "bowling-meter");
+  add(meter, "span", "bowling-meter-label", say({ zh: "力度", en: "Power" }));
+  const track = add(meter, "div", "bowling-track");
+  track.setAttribute("aria-hidden", "true");
+  const zone = add(track, "div", "bowling-zone");
   zone.style.left = `${(rules.SWEET_SPOT - rules.SWEET_WIDTH) * 100}%`;
   zone.style.width = `${rules.SWEET_WIDTH * 200}%`;
-  const needle = add(meter, "div", "bowling-needle");
-  const keys = add(dock, "p", "bowling-keys", say({ zh: "触屏 · 鼠标 · 空格键 / 回车键", en: "Touch · mouse · Space / Enter" }));
+  const needle = add(track, "div", "bowling-needle");
+  const keys = add(prompt, "span", "bowling-keys");
   function setText(element, value) {
     if (element.textContent !== value) element.textContent = value;
   }
 
-  return (now) => {
-    const { phase, results, deadline, shot } = round;
-    board.hidden = dock.hidden = phase === "title" || phase === "done";
-    if (board.hidden) return;
-    const left = Math.max(0, Math.ceil(deadline - now));
+  return (now, anchor) => {
+    const { phase, results, deadline } = round;
+    board.hidden = scoreboard.hidden = prompt.hidden = help.hidden = phase === "title" || phase === "done";
+    if (board.hidden) {
+      hand.hidden = meter.hidden = true;
+      return;
+    }
+    const practice = deadline === Infinity;
+    const left = practice ? rules.ROUND_SECONDS : Math.max(0, Math.ceil(deadline - now));
     const rollNumber = phase === "impact" ? results.length : results.length + 1;
     setText(score, String(round.score));
     setText(balls, `${rollNumber}/${rules.BALL_LIMIT}`);
     setText(timer, say({ zh: `${left} 秒`, en: `${left}s` }));
     timer.classList.toggle("bowling-urgent", left <= 10);
-    const count = results.at(-1);
-    const strike = phase === "impact" && count === rules.pins.length;
-    const text = phase !== "impact" ? messages[phase] : strike
-      ? say({ zh: "全中！", en: "Strike!" })
-      : shot.gutter ? say({ zh: "沟球", en: "Gutter ball" })
-        : say({ zh: `倒了 ${count} 瓶`, en: `${count} ${count === 1 ? "pin" : "pins"} down` });
-    setText(status, text);
-    dock.classList.toggle("bowling-strike", strike);
-    meter.hidden = phase !== "power";
-    keys.hidden = phase === "power";
-    if (!meter.hidden) needle.style.left = `${100 * rules.powerAt(now - round.chargeAt)}%`;
+    const count = lastShot?.pinIds.length;
+    const strike = count === rules.pins.length;
+    setText(frame, strike ? say({ zh: "全中！ · 10 瓶", en: "Strike! · 10 pins" })
+      : lastShot ? say({ zh: `第 ${results.length} 球 · 倒 ${count} 瓶`, en: `Ball ${results.length} · ${count} ${count === 1 ? "pin" : "pins"} down` })
+        : phase === "roll" ? messages.roll
+          : practice ? say({ zh: "第一球 · 练习", en: "Ball 1 · Practice" })
+            : say({ zh: `第 ${rollNumber} 球`, en: `Ball ${rollNumber}` }));
+    setText(tip, lastShot ? rollTip(lastShot)
+      : practice ? say({ zh: "出球后开始计时", en: "Timer starts on release" })
+        : say({ zh: "瞄准球道中间", en: "Aim down the middle" }));
+    scoreboard.classList.toggle("bowling-strike", strike);
+    const instruction = guide && guideMessages[phase];
+    step.hidden = !instruction;
+    if (instruction) setText(step, phase === "aim"
+      ? say({ zh: "1 / 2 · 瞄准", en: "1 / 2 · Aim" })
+      : say({ zh: "2 / 2 · 蓄力", en: "2 / 2 · Power" }));
+    setText(status, instruction || messages[phase]);
+    keys.hidden = !instruction;
+    if (instruction) setText(keys, phase === "aim"
+      ? say({ zh: "触屏 / 鼠标 / 空格键 / 回车键", en: "Touch / mouse / Space / Enter" })
+      : say({ zh: "再次按住同一按键", en: "Use the same button again" }));
+    if (help.getAttribute("aria-pressed") !== String(guide)) help.setAttribute("aria-pressed", String(guide));
+    hand.hidden = !instruction || phase !== "aim" || !anchor;
+    if (!hand.hidden) {
+      hand.style.left = `${anchor.x}%`;
+      hand.style.top = `${anchor.y}%`;
+      hand.classList.toggle("bowling-hand--tap", anchor.centered);
+    }
+    meter.hidden = phase !== "ready" && phase !== "power";
+    if (!meter.hidden) {
+      const power = phase === "power" ? rules.powerAt(now - round.chargeAt) : 0;
+      needle.style.left = `${power * 100}%`;
+      track.classList.toggle("bowling-sweet", Math.abs(power - rules.SWEET_SPOT) <= rules.SWEET_WIDTH);
+    }
   };
 }
 
 function start() {
-  const stage = createStage3D(page.view, { background: 0x102b34, shadows: false });
+  const stage = createStage3D(page.view, { background: 0xb0977c, shadows: false });
   if (!stage) return;
   const show = createBowlingScene(stage);
   const showHud = createHud();
@@ -227,8 +309,8 @@ function start() {
     if (bare) return;
     const now = clock.time;
     commit(rules.atTime(round, now));
-    showHud(now);
-    show(round, now, elapsed, { reduced: motion.matches });
+    const anchor = show(round, now, elapsed, { reduced: motion.matches, guide });
+    showHud(now, anchor);
   }
   everyFrame(clock, draw, page.root, cancelInput);
 

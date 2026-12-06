@@ -1,135 +1,235 @@
 .game {
-  --bowling-ink: #102b34;
-  --bowling-mint: #a6f4d7;
-  --bowling-warm: #ffe8cb;
-  background: var(--bowling-ink);
+  --bowling-cream: #fcf1df;
+  --bowling-ink: #3b241b;
+  --bowling-muted: #684836;
+  --bowling-clay: #8c3623;
+  --bowling-line: #dac09f;
+  background: #b0977c;
+  color: var(--bowling-ink);
 }
 
 .game__title,
 .game__result {
-  background: linear-gradient(#102b34 9%, rgb(16 43 52 / 0.92) 24%, transparent 54%);
-  color: var(--bowling-warm);
+  background: linear-gradient(#fbefdc 0%, rgb(251 239 220 / 0.97) 14%, rgb(251 239 220 / 0.82) 27%, transparent 45%);
+  color: var(--bowling-ink);
+}
+
+.game__title {
+  background: linear-gradient(0deg, #3b241b 0%, rgb(59 36 27 / 0.68) 13%, transparent 26%),
+    linear-gradient(#fbefdc 0%, rgb(251 239 220 / 0.97) 16%, rgb(251 239 220 / 0.84) 29%, transparent 47%);
 }
 
 .game__number {
-  color: var(--bowling-mint);
+  color: var(--bowling-clay);
   opacity: 1;
   text-transform: uppercase;
   letter-spacing: 0.16em;
 }
 
 .game__name {
-  font-size: 14cqw;
+  font-family: Georgia, ui-serif, serif;
+  font-size: 15cqw;
   letter-spacing: -0.055em;
+  line-height: 1;
 }
 
 .game__pitch {
-  color: #f1e5d2;
+  max-width: 32ch;
+  color: var(--bowling-muted);
+  font-weight: 600;
+}
+
+.game__play,
+.game__button--main {
+  border-color: var(--bowling-clay);
+  background: var(--bowling-clay);
+  color: #fff9ed;
 }
 
 .game__play {
-  background: var(--bowling-mint);
+  box-shadow: 0 1cqw 0 #582317;
+}
+
+.game__view:focus-visible,
+.bowling-help:focus-visible {
+  outline: 2px solid #743021;
+  outline-offset: -3px;
+}
+
+.game__card {
+  background: var(--bowling-cream);
+}
+
+.bowling-help {
+  position: absolute;
+  z-index: 4;
+  top: max(10px, env(safe-area-inset-top));
+  right: 64px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--bowling-cream);
   color: var(--bowling-ink);
-  box-shadow: 0 1.2cqw 0 #298f7d;
+  font: 700 13px/1 system-ui, sans-serif;
+  pointer-events: auto;
+  cursor: pointer;
 }
 
-.game__play:focus-visible,
-.game__view:focus-visible {
-  outline: 2px solid var(--bowling-mint);
-  outline-offset: 4px;
-}
-
-.game__view:focus-visible {
-  outline-offset: -2px;
-}
-
-.game__headline,
-.game__caption {
-  text-shadow: 0 1px 12px var(--bowling-ink);
+.bowling-help[aria-pressed="true"] {
+  border-color: #8c522f;
+  background: #f6dbaf;
 }
 
 .bowling-board,
-.bowling-dock {
+.bowling-scoreboard {
   position: absolute;
   inset-inline: 4cqw;
   box-sizing: border-box;
-  border: 1px solid #3d656b;
-  border-radius: 4cqw;
-  background: var(--bowling-ink);
-  color: var(--bowling-warm);
+  border-radius: 12px;
   text-align: center;
-  box-shadow: 0 2cqw 5cqw rgb(0 0 0 / 0.2);
 }
 
 .bowling-board {
-  top: max(65px, calc(env(safe-area-inset-top) + 58px));
+  top: calc(max(10px, env(safe-area-inset-top)) + 50px);
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  padding: 2.7cqw 1cqw;
+  padding: 7px 4px;
+  border: 1px solid var(--bowling-line);
+  background: var(--bowling-cream);
+  box-shadow: 0 2px 8px #47261922;
 }
 
 .bowling-stat + .bowling-stat {
-  border-inline-start: 1px solid #3d656b;
+  border-inline-start: 1px solid var(--bowling-line);
+}
+
+.bowling-label,
+.bowling-step,
+.bowling-meter-label {
+  color: var(--bowling-muted);
+  font-size: clamp(10px, 2.65cqw, 13px);
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  line-height: 1;
+  text-transform: uppercase;
 }
 
 .bowling-label {
   display: block;
-  margin-bottom: 0.8cqw;
-  color: var(--bowling-mint);
-  font-size: max(10px, 2.9cqw);
-  font-weight: 700;
-  letter-spacing: 0.11em;
-  text-transform: uppercase;
+  margin-bottom: 4px;
 }
 
 .bowling-stat strong {
   display: block;
-  font-size: 6.3cqw;
+  font-size: clamp(17px, 5.25cqw, 26px);
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }
 
 .bowling-urgent {
-  color: #ffb19d;
+  color: #a22820;
 }
 
-.bowling-dock {
-  bottom: max(5cqw, env(safe-area-inset-bottom));
+.bowling-scoreboard {
+  top: calc(max(10px, env(safe-area-inset-top)) + 80px + clamp(17px, 5.25cqw, 26px));
   display: grid;
-  align-content: center;
-  gap: 2.2cqw;
-  min-height: 20cqw;
-  padding: 3cqw 5cqw;
+  gap: 3px;
+  padding: 7px 8px;
+  border: 1px solid #794b32;
+  background: #492f25;
+  color: #fff3dc;
+  box-shadow: 0 2px 0 #301c15, 0 4px 13px #341c2936;
 }
 
-.bowling-status,
-.bowling-keys {
-  margin: 0;
+.bowling-frame {
+  color: #ffdea7;
+  font-size: clamp(13px, 3.7cqw, 19px);
+  font-weight: 850;
+  line-height: 1.1;
+}
+
+.bowling-tip {
+  font-size: clamp(11px, 2.95cqw, 15px);
   line-height: 1.2;
 }
 
+.bowling-scoreboard.bowling-strike {
+  border-color: #925228;
+  background: #f8d493;
+  color: #442419;
+}
+
+.bowling-strike .bowling-frame {
+  color: #6b2818;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.bowling-prompt {
+  position: absolute;
+  inset-inline: 3cqw;
+  bottom: max(4.5cqw, env(safe-area-inset-bottom));
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  text-align: center;
+}
+
+.bowling-status,
+.bowling-step,
+.bowling-keys {
+  border-radius: 999px;
+}
+
 .bowling-status {
-  font-size: 4.9cqw;
+  margin: 0;
+  padding: 7px 13px;
+  background: var(--bowling-cream);
+  color: var(--bowling-ink);
+  font-size: clamp(12px, 3.6cqw, 17px);
   font-weight: 800;
+  line-height: 1.2;
+  box-shadow: 0 2px 6px #47261955;
+}
+
+.bowling-step,
+.bowling-keys {
+  padding: 4px 8px;
+  background: #3b241b;
+  color: #fae4bc;
 }
 
 .bowling-keys {
-  color: #c6d2ca;
-  font-size: 3.35cqw;
-}
-
-.bowling-strike {
-  border-color: var(--bowling-mint);
-  background: #174538;
-  color: var(--bowling-mint);
+  font-size: clamp(10px, 2.8cqw, 13px);
+  font-weight: 650;
+  line-height: 1.1;
 }
 
 .bowling-meter {
+  position: absolute;
+  top: 84%;
+  left: 50%;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 8px;
+  width: min(54cqw, 270px);
+  padding: 8px 10px;
+  transform: translate(-50%, -50%);
+  border: 1px solid var(--bowling-line);
+  border-radius: 999px;
+  background: var(--bowling-cream);
+  box-shadow: 0 2px 7px #47261966;
+}
+
+.bowling-track {
   position: relative;
-  margin-inline: 2cqw;
-  height: 3.6cqw;
-  border-radius: 2cqw;
-  background: #3a5960;
+  height: 10px;
+  border-radius: 999px;
+  background: #715448;
+  box-shadow: 0 0 0 1px #493329;
 }
 
 .bowling-zone,
@@ -139,16 +239,47 @@
 }
 
 .bowling-zone {
-  background: var(--bowling-mint);
+  background: repeating-linear-gradient(135deg, #a9e195 0 3px, #4b883d 3px 5px);
+}
+
+.bowling-sweet .bowling-zone {
+  background: #bcf9a4;
 }
 
 .bowling-needle {
-  inset-block: -0.65cqw;
-  width: 0.9cqw;
-  border-radius: 1cqw;
-  background: #ffe8cb;
+  inset-block: -3px;
+  width: 4px;
+  border-radius: 2px;
+  background: #fffaf0;
   box-shadow: 0 0 0 1px var(--bowling-ink);
   transform: translateX(-50%);
+}
+
+.bowling-hand {
+  position: absolute;
+  width: clamp(23px, 8cqw, 40px);
+  transform: translate(-32%, -14%);
+  filter: drop-shadow(0 2px 1px #542d2a58);
+}
+
+.bowling-hand svg {
+  display: block;
+  width: 100%;
+}
+
+.bowling-hand--tap svg {
+  animation: bowling-tap 0.24s ease-out;
+}
+
+@keyframes bowling-tap {
+  0%, 65%, 100% { transform: translateY(0); }
+  32% { transform: translateY(-5px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bowling-hand svg {
+    animation: none;
+  }
 }
 
 .game.bowling-cover {
@@ -159,7 +290,7 @@
 @container (max-width: 320px) {
   .game__home {
     box-sizing: border-box;
-    max-width: calc(100% - 68px);
+    max-width: calc(100% - 120px);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -173,5 +304,27 @@
 
   .game__number {
     margin-top: 5cqw;
+  }
+
+  .bowling-board {
+    padding-block: 4px;
+  }
+
+  .bowling-scoreboard {
+    top: calc(max(10px, env(safe-area-inset-top)) + 73px + clamp(17px, 5.25cqw, 26px));
+    padding-block: 4px;
+  }
+
+  .bowling-keys {
+    display: none;
+  }
+
+  .bowling-meter {
+    top: 81%;
+    padding-block: 5px;
+  }
+
+  .bowling-prompt {
+    gap: 3px;
   }
 }

@@ -4,7 +4,37 @@ const BALL_Z = 2.65;
 const PIN_Z = -10;
 const BALL_RADIUS = 0.245;
 const LANE_LENGTH = BALL_Z - PIN_Z;
-const MINT = 0x89f4d3;
+
+function mapleGrain(THREE) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 320;
+  canvas.height = 1024;
+  const ctx = canvas.getContext("2d");
+  const shades = ["#cf955c", "#e2ab72", "#d4a16b", "#ebbb81", "#dda66c"];
+  for (let plank = 0; plank < 10; plank += 1) {
+    const x = plank * 32;
+    ctx.fillStyle = shades[plank % shades.length];
+    ctx.fillRect(x, 0, 32, 1024);
+    const seam = 150 + (plank * 137) % 640;
+    ctx.fillStyle = shades[(plank + 2) % shades.length];
+    ctx.fillRect(x, seam, 32, 1024 - seam);
+    ctx.fillStyle = "#69432e36";
+    ctx.fillRect(x, 0, 1, 1024);
+    ctx.fillRect(x, seam, 32, 1);
+    for (let i = 0; i < 13; i += 1) {
+      const start = (i * 151 + plank * 67) % 1040 - 80;
+      const line = x + 2 + (i * 17 + plank * 5) % 27;
+      ctx.strokeStyle = i % 3 ? "#70462a22" : "#fff0cd42";
+      ctx.beginPath();
+      ctx.moveTo(line, start);
+      ctx.bezierCurveTo(line + 3, start + 45, line - 3, start + 105, line + 1, start + 198);
+      ctx.stroke();
+    }
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.encoding = THREE.sRGBEncoding;
+  return texture;
+}
 
 export function createBowlingScene(stage) {
   const { THREE, scene, camera } = stage;
@@ -19,34 +49,27 @@ export function createBowlingScene(stage) {
   const box = (w, h, d, x, y, z, material) =>
     mesh(scene, new THREE.BoxGeometry(w, h, d), material, x, y, z);
 
-  scene.fog = new THREE.Fog(0x102b34, 17, 34);
-  const key = new THREE.DirectionalLight(0xffedce, 2.05);
+  scene.fog = new THREE.Fog(0xb0977c, 18, 41);
+  const key = new THREE.DirectionalLight(0xffefde, 1.17);
   key.position.set(-4, 10, 6);
-  const rim = new THREE.DirectionalLight(0x87ffdc, 1.05);
+  const rim = new THREE.DirectionalLight(0xffca99, 0.48);
   rim.position.set(3, 2, -11);
-  scene.add(key, rim, new THREE.HemisphereLight(0xd5f5ff, 0x684a39, 0.85));
+  scene.add(key, rim, new THREE.HemisphereLight(0xfff3e2, 0x795344, 0.72));
 
-  const dark = finish(0x142e36);
-  const panel = finish(0x22515a);
-  const bronze = finish(0xb67945);
-  const maple = [0xe1a564, 0xf0ba7d, 0xd49a60, 0xe9b477, 0xdca165].map((color) => finish(color));
-  box(25, 0.3, 38, 0, -0.52, -10, dark);
-  box(8, 3.9, 0.45, 0, 1.45, -12.5, panel);
-  box(5.1, 1.2, 0.25, 0, 1.56, -12.2, dark);
-  box(5.1, 0.045, 0.26, 0, 2.16, -12.18, ink(MINT));
-  box(5.1, 0.03, 0.26, 0, 0.94, -12.18, ink(0xe18c61));
+  const dark = finish(0x36231d);
+  const walnut = finish(0x754635);
+  const brass = finish(0xe2ac68, 0.38);
+  const plaster = finish(0x927760);
+  const wall = finish(0xa48b77);
+  box(25, 0.3, 38, 0, -0.52, -10, walnut);
+  box(12, 5.8, 0.45, 0, 2.37, -13, wall);
+  box(4.7, 0.25, 0.36, 0, 0.97, -12.25, walnut);
+  box(4.65, 0.04, 0.34, 0, 0.85, -12.21, ink(0xfed59b));
   box(3.02, 0.18, 1, 0, -0.11, -11.92, dark);
 
-  // Stagger narrow maple boards across the approach and pin deck.
-  const w = LANE_EDGE / 5;
-  for (let i = 0; i < 10; i += 1) {
-    const x = (i - 4.5) * w;
-    const seam = 1.3 + (i % 4) * 0.77;
-    const length = 15.9;
-    box(w - 0.006, 0.1, seam, x, -0.05, 4.4 - seam / 2, maple[i % maple.length]);
-    box(w - 0.006, 0.1, length - seam, x, -0.05, (4.4 - seam - 11.5) / 2, maple[(i * 3 + 2) % maple.length]);
-  }
-  box(2 * LANE_EDGE, 0.003, 0.035, 0, 0.002, 1.96, bronze);
+  const deck = new THREE.MeshStandardMaterial({ map: mapleGrain(THREE), roughness: 0.7 });
+  mesh(scene, new THREE.PlaneGeometry(2 * LANE_EDGE, 15.9), deck, 0, 0, -3.55).rotation.x = -Math.PI / 2;
+  box(2 * LANE_EDGE, 0.003, 0.044, 0, 0.002, 1.96, walnut);
 
   const marker = finish(0x87603c);
   const chevron = new THREE.Shape();
@@ -59,12 +82,11 @@ export function createBowlingScene(stage) {
   }
   for (const sign of [-1, 1]) {
     box(0.42, 0.16, 16.1, sign * 1.56, -0.2, -3.62, dark);
-    box(0.12, 0.24, 16.1, sign * 1.82, -0.07, -3.62, panel);
-    box(0.027, 0.015, 16.1, sign * 1.82, 0.058, -3.62, ink(0x4bbba5));
-    box(2.6, 0.18, 16.1, sign * 3.18, -0.19, -3.62, finish(0x1f3a43));
-    for (let z = -11; z < 3; z += 2.5) {
-      box(0.065, 0.025, 0.42, sign * 2.03, -0.087, z, ink(0x549c8e));
-    }
+    box(0.12, 0.24, 16.1, sign * 1.82, -0.07, -3.62, walnut);
+    box(0.027, 0.015, 16.1, sign * 1.82, 0.058, -3.62, brass);
+    box(2.6, 0.18, 16.1, sign * 3.18, -0.19, -3.62, plaster);
+    box(0.14, 1.65, 0.33, sign * 2.28, 0.16, -12.25, walnut);
+    box(0.08, 5.6, 0.18, sign * 3.32, 2.29, -12.71, brass);
   }
 
   const glaze = finish(0xfff2da, 0.28);
@@ -97,9 +119,9 @@ export function createBowlingScene(stage) {
   });
 
   const ball = new THREE.Group();
-  const coral = finish(0xd44356, 0.24);
-  const hole = ink(0x542533);
-  const groove = finish(0xfd8b74, 0.3);
+  const coral = finish(0xa22e40, 0.2);
+  const hole = ink(0x3e1721);
+  const groove = finish(0xf8917f, 0.3);
   scene.add(ball);
   mesh(ball, new THREE.SphereGeometry(BALL_RADIUS, 32, 24), coral, 0, 0, 0);
   mesh(ball, new THREE.TorusGeometry(BALL_RADIUS * 0.996, 0.003, 8, 64), groove, 0, 0, 0).rotation.y = 0.65;
@@ -111,29 +133,50 @@ export function createBowlingScene(stage) {
 
   const guide = new THREE.Group();
   scene.add(guide);
-  const aimInk = ink(0x1b554d);
+  const aimInk = ink(0x683626);
   const dashGeo = new THREE.PlaneGeometry(0.045, 0.27);
   for (let i = 0; i < 18; i += 1) {
     mesh(guide, dashGeo, aimInk, 0, 0.01, -0.48 - i * 0.64).rotation.x = -Math.PI / 2;
   }
   const target = mesh(scene, new THREE.RingGeometry(0.135, 0.17, 24), aimInk, 0, 0.012, PIN_Z + 0.38);
   target.rotation.x = -Math.PI / 2;
+  const arrowShape = new THREE.Shape();
+  arrowShape.moveTo(-0.11, -0.44);
+  arrowShape.lineTo(0.11, -0.44);
+  arrowShape.lineTo(0.11, 0.05);
+  arrowShape.lineTo(0.31, 0.05);
+  arrowShape.lineTo(0, 0.57);
+  arrowShape.lineTo(-0.31, 0.05);
+  arrowShape.lineTo(-0.11, 0.05);
+  arrowShape.closePath();
+  const arrowGeoLarge = new THREE.ShapeGeometry(arrowShape);
+  const arrowEdge = mesh(guide, arrowGeoLarge, ink(0x633524), 0, 0.016, -2.05);
+  arrowEdge.rotation.x = -Math.PI / 2;
+  arrowEdge.scale.set(1.15, 1.14, 1);
+  const arrow = mesh(guide, arrowGeoLarge, ink(0xffddab), 0, 0.02, -2.05);
+  arrow.rotation.x = -Math.PI / 2;
+  const handAnchor = new THREE.Vector3();
 
   let cover = false;
+  let compact = false;
+  const cameraZ = 8.15;
+  const cameraY = 3.6;
+  const lookZ = () => compact ? -3.2 : -1.2;
   function frameCamera() {
-    camera.fov = cover ? 41 : 43;
+    compact = stage.canvas.clientHeight < 530;
+    camera.fov = cover ? 41 : compact ? 56 : 42;
     if (cover) {
       camera.position.set(2.34, 2.03, -4.85);
       camera.lookAt(-0.09, 0.23, -9.51);
     } else {
-      camera.position.set(0, 3.65, 5.48);
-      camera.lookAt(0, 0.08, -5.75);
+      camera.position.set(0, cameraY, cameraZ);
+      camera.lookAt(0, 0, lookZ());
     }
     camera.updateProjectionMatrix();
   }
   stage.onResize(frameCamera);
 
-  return (round, now, elapsed, { reduced, bare } = {}) => {
+  return (round, now, elapsed, { reduced, bare, guide: teaching } = {}) => {
     if (cover !== Boolean(bare)) {
       cover = Boolean(bare);
       stage.onResize(frameCamera);
@@ -145,7 +188,6 @@ export function createBowlingScene(stage) {
     const slow = strike && !reduced ? Math.max(0, Math.min(0.14, since)) * 0.7 : 0;
     const t = since - slow;
     const shaking = strike && !reduced && since < 0.22;
-    if (!cover) camera.position.x = shaking ? 0.055 * Math.sin(90 * since) * (1 - since / 0.22) : 0;
 
     for (const [id, { row, x, back }] of pins.entries()) {
       const { base, item, shadow: pinShadow } = rack[id];
@@ -168,6 +210,13 @@ export function createBowlingScene(stage) {
       spin = -path * LANE_LENGTH / BALL_RADIUS;
     }
     if (cover) { x = 0.15; z = -8.01; spin = -0.2; }
+    if (!cover) {
+      const travel = shot && !reduced ? rollProgress(shot, now) : 0;
+      const follow = travel * travel * (3 - 2 * travel);
+      const shake = shaking ? 0.055 * Math.sin(90 * since) * (1 - since / 0.22) : 0;
+      camera.position.set(x * 0.25 * follow + shake, cameraY - 0.25 * follow, cameraZ - 1.4 * follow);
+      camera.lookAt(x * 0.35 * follow + shake, 0.34 * follow, lookZ() - 0.4 * follow);
+    }
     ball.position.set(x, y, z);
     ball.rotation.set(spin - 0.14, -0.27, 0.12);
     ballShadow.position.set(x, 0.009, z);
@@ -180,6 +229,14 @@ export function createBowlingScene(stage) {
       guide.rotation.y = -Math.atan2(aim, LANE_LENGTH);
       target.position.x = aim * 0.97;
     }
+    arrow.visible = arrowEdge.visible = phase === "aim";
+    const scale = teaching ? 1.34 : 0.82;
+    arrow.scale.set(scale, scale, 1);
+    arrowEdge.scale.set(scale * 1.15, scale * 1.14, 1);
     stage.render(elapsed);
+    if (guide.visible && teaching && phase === "aim") {
+      guide.localToWorld(handAnchor.set(0.25, 0.025, -2.3)).project(camera);
+      return { x: (handAnchor.x + 1) * 50, y: (1 - handAnchor.y) * 50, centered: Math.abs(aim) < 0.23 };
+    }
   };
 }
