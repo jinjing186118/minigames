@@ -328,3 +328,13 @@
     gap: 3px;
   }
 }
+
+@media (max-height: 360px) {
+  .bowling-step {
+    display: none;
+  }
+
+  .bowling-meter {
+    top: 79%;
+  }
+}

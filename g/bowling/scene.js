@@ -159,18 +159,23 @@ export function createBowlingScene(stage) {
 
   let cover = false;
   let compact = false;
+  let compactLift = 0;
   const cameraZ = 8.15;
   const cameraY = 3.6;
   const lookZ = () => compact ? -3.2 : -1.2;
   function frameCamera() {
-    compact = stage.canvas.clientHeight < 530;
-    camera.fov = cover ? 41 : compact ? 56 : 42;
+    const height = stage.canvas.clientHeight;
+    compact = height < 530;
+    // On short screens the rack and the ball must fit between the stacked HUD and the prompt.
+    const squeeze = Math.max(0, Math.min(1, (500 - height) / 180));
+    compactLift = 1.85 * squeeze;
+    camera.fov = cover ? 41 : compact ? 56 + 28 * squeeze : 42;
     if (cover) {
       camera.position.set(2.34, 2.03, -4.85);
       camera.lookAt(-0.09, 0.23, -9.51);
     } else {
       camera.position.set(0, cameraY, cameraZ);
-      camera.lookAt(0, 0, lookZ());
+      camera.lookAt(0, compactLift, lookZ());
     }
     camera.updateProjectionMatrix();
   }
@@ -215,7 +220,7 @@ export function createBowlingScene(stage) {
       const follow = travel * travel * (3 - 2 * travel);
       const shake = shaking ? 0.055 * Math.sin(90 * since) * (1 - since / 0.22) : 0;
       camera.position.set(x * 0.25 * follow + shake, cameraY - 0.25 * follow, cameraZ - 1.4 * follow);
-      camera.lookAt(x * 0.35 * follow + shake, 0.34 * follow, lookZ() - 0.4 * follow);
+      camera.lookAt(x * 0.35 * follow + shake, compactLift + 0.34 * follow, lookZ() - 0.4 * follow);
     }
     ball.position.set(x, y, z);
     ball.rotation.set(spin - 0.14, -0.27, 0.12);
