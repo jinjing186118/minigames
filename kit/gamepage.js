@@ -5,7 +5,7 @@ import { findGame } from "../catalog.js";
 import { say, langSwitch } from "./l10n.js";
 import { postLink, followLink } from "./share.js";
 import { record } from "./telemetry.js";
-import { enableSound } from "./sound.js";
+import { enableSound, isSoundMuted, setSoundMuted } from "./sound.js";
 
 const SETTLE_MS = 500;
 
@@ -46,6 +46,30 @@ export function openGamePage(slug, { onPlay, onRetry }) {
 
   const home = el("a", "game__home", `‹ ${say(site.name)}`);
   home.href = "../../";
+  const sound = el("button", "game__sound");
+  sound.type = "button";
+  function labelSound() {
+    const muted = isSoundMuted();
+    sound.textContent = muted ? "♪ ×" : "♪";
+    sound.setAttribute("aria-label", muted
+      ? say({ zh: "开启声音", en: "Turn sound on" })
+      : say({ zh: "静音", en: "Mute sound" }));
+    sound.setAttribute("aria-pressed", String(muted));
+  }
+  labelSound();
+  sound.addEventListener("click", () => {
+    setSoundMuted(!isSoundMuted());
+    if (!isSoundMuted()) enableSound();
+    labelSound();
+  });
+
+  const details = document.querySelector(".sheet");
+  if (details && !details.id) details.id = "game-details";
+  const detailsLink = (className) => {
+    const link = el("a", className, say({ zh: "游戏说明与更多游戏 ↓", en: "How to play & more games ↓" }));
+    link.href = `#${details.id}`;
+    return link;
+  };
 
   // Title card
   const title = el("section", "game__title");
@@ -65,9 +89,11 @@ export function openGamePage(slug, { onPlay, onRetry }) {
     el("p", "game__pitch", say(game.pitch)),
     play,
   );
+  if (details) title.append(detailsLink("game__details"));
   title.addEventListener("click", (event) => {
-    if (event.target.closest(".lang-switch")) return;
+    if (event.target.closest("a")) return;
     title.hidden = true;
+    root.classList.remove("game--finished");
     enableSound();
     onPlay();
   });
@@ -90,18 +116,19 @@ export function openGamePage(slug, { onPlay, onRetry }) {
   actions.append(retry, share);
   const card = el("div", "game__card");
   card.append(actions, follow);
+  if (details) card.append(detailsLink("game__details"));
   result.append(headline, caption, card);
 
   retry.addEventListener("click", () => {
     result.hidden = true;
+    root.classList.remove("game--finished");
     onRetry();
   });
   share.addEventListener("click", () => record("share", { game: slug }));
   follow.addEventListener("click", () => record("follow", { game: slug }));
 
   root.addEventListener("contextmenu", (event) => event.preventDefault());
-  root.append(view, hud, home, title, result);
-  play.focus({ preventScroll: true });
+  root.append(view, hud, home, sound, title, result);
 
   return {
     root,
@@ -115,6 +142,7 @@ export function openGamePage(slug, { onPlay, onRetry }) {
       caption.textContent = small;
       share.href = postLink(slug, shareText);
       result.hidden = false;
+      root.classList.add("game--finished");
       // A tap that was meant for the game must not land on a button that has just appeared.
       card.classList.add("game__card--settling");
       setTimeout(() => card.classList.remove("game__card--settling"), SETTLE_MS);
@@ -123,4 +151,10 @@ export function openGamePage(slug, { onPlay, onRetry }) {
       retry.click();
     },
   };
+}
+
+export function gameIsVisible(root) {
+  const rect = root.getBoundingClientRect();
+  const visible = Math.max(0, Math.min(rect.bottom, innerHeight) - Math.max(rect.top, 0));
+  return visible >= Math.min(rect.height, innerHeight) * 0.6;
 }
