@@ -100,6 +100,7 @@ function cancelInput() {
 function listen() {
   const { view } = page;
   view.tabIndex = 0;
+  view.setAttribute("role", "region");
   view.setAttribute("aria-label", say({
     zh: "保龄球球道。点击或按空格键和回车键锁定方向，随后按住蓄力，松开出球。",
     en: "Bowling lane. Tap or press Space or Enter to lock aim, then hold and release to bowl.",
@@ -124,7 +125,12 @@ function listen() {
   const bowlKey = (event) => event.code === "Space" || event.code === "Enter";
   const onControl = (node) => node instanceof Element && node.closest("a, button, input, textarea, select, [contenteditable]");
   addEventListener("keydown", (event) => {
-    if (!bowlKey(event) || onControl(event.target) || !gameIsVisible(page.root)) return;
+    if (!bowlKey(event)) return;
+    if (round.phase === "done" && event.repeat && event.target instanceof Element && page.root.contains(event.target)) {
+      event.preventDefault();
+      return;
+    }
+    if (onControl(event.target) || !gameIsVisible(page.root)) return;
     if (round.phase === "title" || round.phase === "done") return;
     event.preventDefault();
     if (event.repeat || held !== null) return;
@@ -177,7 +183,9 @@ function createHud() {
   zone.style.width = `${rules.SWEET_WIDTH * 200}%`;
   const needle = add(meter, "div", "bowling-needle");
   const keys = add(dock, "p", "bowling-keys", say({ zh: "触屏 · 鼠标 · 空格键 / 回车键", en: "Touch · mouse · Space / Enter" }));
-  let lastText;
+  function setText(element, value) {
+    if (element.textContent !== value) element.textContent = value;
+  }
 
   return (now) => {
     const { phase, results, deadline, shot } = round;
@@ -185,9 +193,9 @@ function createHud() {
     if (board.hidden) return;
     const left = Math.max(0, Math.ceil(deadline - now));
     const rollNumber = phase === "impact" ? results.length : results.length + 1;
-    score.textContent = round.score;
-    balls.textContent = `${rollNumber}/${rules.BALL_LIMIT}`;
-    timer.textContent = say({ zh: `${left} 秒`, en: `${left}s` });
+    setText(score, String(round.score));
+    setText(balls, `${rollNumber}/${rules.BALL_LIMIT}`);
+    setText(timer, say({ zh: `${left} 秒`, en: `${left}s` }));
     timer.classList.toggle("bowling-urgent", left <= 10);
     const count = results.at(-1);
     const strike = phase === "impact" && count === rules.pins.length;
@@ -195,7 +203,7 @@ function createHud() {
       ? say({ zh: "全中！", en: "Strike!" })
       : shot.gutter ? say({ zh: "沟球", en: "Gutter ball" })
         : say({ zh: `倒了 ${count} 瓶`, en: `${count} ${count === 1 ? "pin" : "pins"} down` });
-    if (text !== lastText) status.textContent = lastText = text;
+    setText(status, text);
     dock.classList.toggle("bowling-strike", strike);
     meter.hidden = phase !== "power";
     keys.hidden = phase === "power";
