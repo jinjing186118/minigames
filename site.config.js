@@ -1,10 +1,10 @@
 // Written by tools/build.py from site/site.json. Edit that file and run it again.
 export const site = {
   "name": {
-    "en": "Mini Games",
-    "zh": "小游戏站"
+    "en": "Desk Break Games",
+    "zh": "Desk Break Games"
   },
-  "origin": "https://jinjing186118.github.io/minigames",
+  "origin": "https://deskbreakgames.com",
   "xHandle": "jinjing186118",
   "gamesPerSeason": 10
 };

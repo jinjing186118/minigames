@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://jinjing186118.github.io/minigames/sitemap.xml
+Sitemap: https://deskbreakgames.com/sitemap.xml

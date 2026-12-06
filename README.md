@@ -61,9 +61,9 @@ On localhost, or with `?test` in the address, a game exposes `window.gameTest`:
 
 ## Not done yet
 
-- The site is published with GitHub Pages at https://jinjing186118.github.io/minigames/ until a
-  domain is chosen. Moving it means changing `origin` in `site/site.json` and rebuilding (a `CNAME`
-  file is written for a custom domain). Site name is still a placeholder.
+- The site is called Desk Break Games and moves to https://deskbreakgames.com (`origin` in
+  `site/site.json`; the `CNAME` file is written from it). Until the domain's DNS points to GitHub
+  Pages, the site is still served at https://jinjing186118.github.io/minigames/.
 - Analytics: the GA4 and PVUV.ai ids in `site/site.json` are empty, so nothing is sent yet.
 - Contact email in `site/site.json` is empty; the contact page shows only the X account.
 - Category pages, season recap page, and a single-game site template.
