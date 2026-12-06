@@ -155,3 +155,23 @@
   width: 600px;
   height: 600px;
 }
+
+@container (max-width: 320px) {
+  .game__home {
+    box-sizing: border-box;
+    max-width: calc(100% - 68px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .game__title .lang-switch {
+    position: static;
+    align-self: flex-end;
+    margin-top: max(60px, calc(env(safe-area-inset-top) + 50px));
+  }
+
+  .game__number {
+    margin-top: 5cqw;
+  }
+}
