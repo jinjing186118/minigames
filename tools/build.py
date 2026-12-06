@@ -416,7 +416,13 @@ def outputs():
     for page in LEGAL:
         files[page_dir(page, "en") + "index.html"] = legal_page(site, page)
     files["404.html"] = not_found_page(site)
-    files["robots.txt"] = f"User-agent: *\nAllow: /\n\nSitemap: {root_url(site)}sitemap.xml\n"
+    # GitHub Pages serves the whole repository: keep crawlers off the sources the pages are
+    # written from, or the same text would be found twice.
+    files["robots.txt"] = (
+        "User-agent: *\nAllow: /\n"
+        + "".join(f"Disallow: /{path}/\n" for path in ("site", "sites", "tools", "docs", ".agents"))
+        + f"\nSitemap: {root_url(site)}sitemap.xml\n"
+    )
     files["sitemap.xml"] = sitemap(site, games)
     host = urlparse(site["origin"]).hostname or ""
     if host and not host.endswith("github.io"):
