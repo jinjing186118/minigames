@@ -310,7 +310,8 @@ function createHud() {
 
   return (now, anchor) => {
     const { phase, results, deadline } = round;
-    board.hidden = scoreboard.hidden = prompt.hidden = help.hidden = phase === "title" || phase === "done";
+    board.hidden = prompt.hidden = help.hidden = phase === "title" || phase === "done";
+    scoreboard.hidden = board.hidden || phase === "roll";
     if (board.hidden) {
       hand.hidden = meter.hidden = tally.hidden = celebration.hidden = true;
       return;
@@ -336,9 +337,8 @@ function createHud() {
     setText(frame, strike ? say({ zh: "全中！ · 10 瓶", en: "Strike! · 10 pins" })
       : gutter ? gutterText
       : lastShot ? say({ zh: `第 ${results.length} 球 · 倒 ${count} 瓶`, en: `Ball ${results.length} · ${count} ${count === 1 ? "pin" : "pins"} down` })
-        : phase === "roll" ? messages.roll
-          : practice ? say({ zh: "第一球 · 练习", en: "Ball 1 · Practice" })
-            : say({ zh: `第 ${rollNumber} 球`, en: `Ball ${rollNumber}` }));
+        : practice ? say({ zh: "第一球 · 练习", en: "Ball 1 · Practice" })
+          : say({ zh: `第 ${rollNumber} 球`, en: `Ball ${rollNumber}` }));
     setText(tip, lastShot ? rollTip(lastShot)
       : practice ? say({ zh: "出球后开始计时", en: "Timer starts on release" })
         : say({ zh: "瞄准球道中间", en: "Aim down the middle" }));
