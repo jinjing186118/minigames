@@ -26,6 +26,18 @@ const published = [
       "en": "Thirty seconds, one pick. The deeper you dig, the richer the gold.",
       "zh": "30 秒，一把镐。挖得越深，金子越值钱。"
     }
+  },
+  {
+    "slug": "bowling",
+    "released": "2026-12-06",
+    "name": {
+      "en": "Bowling",
+      "zh": "保龄球"
+    },
+    "pitch": {
+      "en": "Up to ten balls in a minute. Pick your line, time your release, and knock down as many pins as you can.",
+      "zh": "60 秒内最多投 10 球。看准方向，掌握松手时机，尽量多击倒球瓶。"
+    }
   }
 ];
 

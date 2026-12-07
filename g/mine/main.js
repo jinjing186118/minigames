@@ -1,5 +1,5 @@
 // Dig for Gold: every tap is one swing of the pick. Thirty seconds from the first swing.
-import { openGamePage } from "../../kit/gamepage.js";
+import { openGamePage, gameIsVisible } from "../../kit/gamepage.js";
 import { createStage3D } from "../../kit/stage3d.js";
 import { createClock, everyFrame } from "../../kit/clock.js";
 import { say } from "../../kit/l10n.js";
@@ -84,9 +84,9 @@ function listen() {
     swing(event);
   });
   const digKey = (event) => event.code === "Space" || event.code === "Enter";
-  const onControl = (event) => event.target instanceof Element && event.target.closest("a, button");
+  const onControl = (event) => event.target instanceof Element && event.target.closest("a, button, input, textarea, select, [contenteditable]");
   addEventListener("keydown", (event) => {
-    if (!digKey(event) || onControl(event)) return;
+    if (!digKey(event) || onControl(event) || !gameIsVisible(page.root)) return;
     event.preventDefault();
     if (event.repeat) return;
     if (round.phase === "done") {
@@ -379,6 +379,8 @@ function buildHud(host) {
   let signUntil = 0;
   let shownGrams = 0;
   let shownAt = 0;
+  let lastFlashAt = -Infinity;
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
   const replay = (node, className) => {
     node.classList.remove(className);
@@ -394,6 +396,7 @@ function buildHud(host) {
     reset() {
       this.clear();
       shownGrams = 0;
+      lastFlashAt = -Infinity;
       this.count();
     },
     count() {
@@ -423,6 +426,8 @@ function buildHud(host) {
       replay(combo, "mine-combo--up");
     },
     flash(color = FLASH.blast) {
+      if (reducedMotion.matches || clock.time - lastFlashAt < 0.35) return;
+      lastFlashAt = clock.time;
       white.style.background = color;
       replay(white, "mine-flash--on");
     },
@@ -491,7 +496,7 @@ function start() {
   everyFrame(clock, (elapsed) => {
     update();
     draw(elapsed);
-  });
+  }, page.root);
 
   if (isLocal || new URLSearchParams(location.search).has("test")) {
     window.gameTest = testTools(draw);
