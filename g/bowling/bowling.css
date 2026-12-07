@@ -82,17 +82,22 @@
   background: #f6dbaf;
 }
 
+.bowling-header {
+  position: absolute;
+  top: calc(max(10px, env(safe-area-inset-top)) + 50px);
+  inset-inline: 4cqw;
+  display: grid;
+  gap: 3px;
+}
+
 .bowling-board,
 .bowling-scoreboard {
-  position: absolute;
-  inset-inline: 4cqw;
   box-sizing: border-box;
   border-radius: 12px;
   text-align: center;
 }
 
 .bowling-board {
-  top: calc(max(10px, env(safe-area-inset-top)) + 50px);
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   padding: 7px 4px;
@@ -133,7 +138,6 @@
 }
 
 .bowling-scoreboard {
-  top: calc(max(10px, env(safe-area-inset-top)) + 80px + clamp(17px, 5.25cqw, 26px));
   display: grid;
   gap: 3px;
   padding: 7px 8px;
@@ -141,6 +145,10 @@
   background: #492f25;
   color: #fff3dc;
   box-shadow: 0 2px 0 #301c15, 0 4px 13px #341c2936;
+}
+
+.bowling-scoreboard--rolling {
+  visibility: hidden;
 }
 
 .bowling-frame {
@@ -256,7 +264,7 @@
 
 .bowling-prompt {
   position: absolute;
-  inset: 0;
+  inset: auto 0 0;
   display: grid;
   align-content: end;
   justify-items: center;
@@ -283,13 +291,13 @@
   box-shadow: 0 2px 6px #47261955;
 }
 
+.bowling-closeup .bowling-status {
+  justify-self: var(--status-align, center);
+}
+
 @media (min-height: 501px) {
   .bowling-closeup .bowling-prompt {
     padding-bottom: max(8px, env(safe-area-inset-bottom));
-  }
-
-  .bowling-closeup .bowling-status {
-    justify-self: var(--status-align, center);
   }
 }
 
@@ -307,16 +315,12 @@
 }
 
 .bowling-meter {
-  position: absolute;
-  top: 84%;
-  left: 50%;
   display: grid;
   grid-template-columns: auto 1fr;
   align-items: center;
   gap: 8px;
   width: min(54cqw, 270px);
   padding: 8px 10px;
-  transform: translate(-50%, -50%);
   border: 1px solid var(--bowling-line);
   border-radius: 999px;
   background: var(--bowling-cream);
@@ -413,7 +417,6 @@
   }
 
   .bowling-scoreboard {
-    top: calc(max(10px, env(safe-area-inset-top)) + 73px + clamp(17px, 5.25cqw, 26px));
     padding-block: 4px;
   }
 
@@ -422,7 +425,6 @@
   }
 
   .bowling-meter {
-    top: 81%;
     padding-block: 5px;
   }
 
@@ -448,13 +450,12 @@
     padding-bottom: max(6px, env(safe-area-inset-bottom));
   }
 
-  .bowling-meter {
-    position: static;
-    transform: none;
-  }
-
   .bowling-status {
     padding-block: 5px;
+  }
+
+  .bowling-closeup .bowling-status {
+    padding-inline: 8px;
   }
 }
 

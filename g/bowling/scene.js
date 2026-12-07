@@ -282,7 +282,7 @@ export function createBowlingScene(stage) {
   }
   stage.onResize(frameCamera);
 
-  function frameApproach(x, y, z) {
+  function framePlayfield(x, y, z, keepBall, headerBottom, promptHeight) {
     camera.worldToLocal(ballView.set(x, y, z));
     const depth = -ballView.z;
     const lowerEdge = Math.atan2(ballView.y, depth)
@@ -293,19 +293,16 @@ export function createBowlingScene(stage) {
       crown = Math.max(crown, Math.atan2(feedbackAnchor.y, -feedbackAnchor.z));
     }
     const height = stage.canvas.clientHeight;
-    const belowBoard = 1 - 330 / height;
-    const abovePrompt = -1 + 104 / height;
+    const belowBoard = 1 - 2 * (headerBottom + 5) / height;
+    const abovePrompt = -1 + 2 * (promptHeight + 5) / height;
     const promptEdge = half => Math.atan(abovePrompt * Math.tan(half));
     const boardEdge = half => Math.atan(belowBoard * Math.tan(half));
     const baseHalf = THREE.MathUtils.degToRad(camera.fov / 2);
-    const correction = promptEdge(baseHalf) - lowerEdge;
-    const ease = 0.018;
-    const needed = correction >= ease ? correction : Math.max(0, correction + ease) ** 2 / (4 * ease);
-    if (!needed) return;
-    // Widen only if tilting to keep the ball on screen would push the rack under the HUD.
+    const rackLimit = half => boardEdge(half) - crown;
+    const ballLimit = half => keepBall ? promptEdge(half) - lowerEdge : -Infinity;
+    // Fit the rack between the HUD and the ball instead of letting overlays share the same space.
     let half = baseHalf;
-    const rackRoom = boardEdge(half) - crown;
-    if (needed > rackRoom && belowBoard > abovePrompt) {
+    if (ballLimit(half) > rackLimit(half) && belowBoard > abovePrompt) {
       let upper = Math.max(half, Math.PI / 3.3);
       for (let step = 0; step < 8; step += 1) {
         const mid = (half + upper) / 2;
@@ -316,7 +313,9 @@ export function createBowlingScene(stage) {
       camera.fov = THREE.MathUtils.radToDeg(2 * half);
       camera.updateProjectionMatrix();
     }
-    const tilt = half === baseHalf ? needed : Math.max(0, promptEdge(half) - lowerEdge);
+    const lower = ballLimit(half);
+    const upper = rackLimit(half);
+    const tilt = Math.max(lower, Math.min(0, upper));
     if (tilt) camera.rotateX(-tilt);
   }
 
@@ -420,7 +419,9 @@ export function createBowlingScene(stage) {
     }
   }
 
-  return (round, now, elapsed, { reduced, bare, guide: teaching, plan, aim } = {}) => {
+  return (round, now, elapsed, {
+    reduced, bare, guide: teaching, plan, aim, headerBottom = 0, promptHeight = 0,
+  } = {}) => {
     if (cover !== Boolean(bare)) {
       cover = Boolean(bare);
       stage.onResize(frameCamera);
@@ -451,7 +452,9 @@ export function createBowlingScene(stage) {
     if (cover) { x = 0.15; z = -8.01; spin = -0.2; }
     if (!cover) {
       followShot(shot, progress, z, impact, life, plan, reduced);
-      if (shot && !reduced && !impact) frameApproach(x, y, z);
+      if (!impact || (!reduced && life >= (plan?.returnAt ?? 0))) {
+        framePlayfield(x, y, z, !impact, headerBottom, promptHeight);
+      }
     }
     impactEffects(shot, contact, impact ? plan : null, life, reduced);
     ball.position.set(x, y, z);

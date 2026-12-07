@@ -12,6 +12,7 @@ const GUIDE_KEY = "bowling-guide-seen";
 const clock = createClock();
 const motion = matchMedia("(prefers-reduced-motion: reduce)");
 const touch = matchMedia("(pointer: coarse)");
+const compactHud = matchMedia("(max-height: 500px)");
 let round = { phase: "title", aim: 0 };
 let roundNumber = 0;
 let held = null;
@@ -271,7 +272,8 @@ function createHud() {
     guide = !guide;
     page.view.focus({ preventScroll: true });
   });
-  const board = add(page.hud, "div", "bowling-board");
+  const header = add(page.hud, "div", "bowling-header");
+  const board = add(header, "div", "bowling-board");
   function stat(label) {
     const cell = add(board, "div", "bowling-stat");
     add(cell, "span", "bowling-label", label);
@@ -280,7 +282,7 @@ function createHud() {
   const score = stat(say({ zh: "总倒瓶数", en: "Pins" }));
   const balls = stat(say({ zh: "球数", en: "Balls" }));
   const timer = stat(say({ zh: "时间", en: "Time" }));
-  const scoreboard = add(page.hud, "div", "bowling-scoreboard");
+  const scoreboard = add(header, "div", "bowling-scoreboard");
   scoreboard.setAttribute("role", "status");
   const frame = add(scoreboard, "span", "bowling-frame");
   const tip = add(scoreboard, "span", "bowling-tip");
@@ -308,12 +310,21 @@ function createHud() {
     if (element.textContent !== value) element.textContent = value;
   }
 
-  return (now, anchor) => {
+  let bounds = {};
+  let boundsDirty = true;
+  let previousPhase;
+  let previousGuide;
+  const observer = new ResizeObserver(() => { boundsDirty = true; });
+  observer.observe(header);
+  observer.observe(prompt);
+
+  return (now, drawScene) => {
     const { phase, results, deadline } = round;
-    board.hidden = prompt.hidden = help.hidden = phase === "title" || phase === "done";
-    scoreboard.hidden = board.hidden || phase === "roll";
-    if (board.hidden) {
+    header.hidden = prompt.hidden = help.hidden = phase === "title" || phase === "done";
+    scoreboard.classList.toggle("bowling-scoreboard--rolling", phase === "roll");
+    if (header.hidden) {
       hand.hidden = meter.hidden = tally.hidden = celebration.hidden = true;
+      drawScene({});
       return;
     }
     const practice = deadline === Infinity;
@@ -323,7 +334,6 @@ function createHud() {
     const count = lastShot?.pinIds.length ?? 0;
     const strike = count === rules.pins.length;
     const countAge = settling ? now - lastShot.impactAt : 0;
-    if (settling && anchor) prompt.style.setProperty("--status-align", anchor.promptSide);
     page.hud.classList.toggle("bowling-closeup", settling);
     page.hud.classList.toggle("bowling-celebrating", settling && strike);
     const countProgress = Math.max(0, Math.min(1, (countAge - 0.14) / 0.40));
@@ -345,18 +355,9 @@ function createHud() {
     scoreboard.classList.toggle("bowling-strike", strike);
     const celebrationTime = strike ? lastImpact?.returnAt ?? 0 : 0;
     celebration.hidden = !(settling && countAge < celebrationTime);
-    tally.hidden = !(settling && anchor && (count || gutter) && countAge < 0.72);
     if (!celebration.hidden) {
       celebration.style.animationDuration = `${celebrationTime}s`;
       celebration.style.animationDelay = `${-countAge}s`;
-    }
-    if (!tally.hidden) {
-      setText(tally, gutter ? gutterText : say({ zh: `+${count}`, en: `+${count}` }));
-      tally.style.setProperty("--tally-x", `${anchor.x}%`);
-      tally.style.setProperty("--tally-y", `${Math.max(38, anchor.y)}%`);
-      tally.style.animationDelay = `${-countAge}s`;
-      tally.classList.toggle("bowling-tally--gutter", gutter);
-      tally.classList.toggle("bowling-tally--strike", strike);
     }
     const instruction = guide && guideMessages[phase];
     step.hidden = !instruction;
@@ -366,6 +367,7 @@ function createHud() {
     const hitText = countAge >= (lastImpact?.settledAt ?? 0) ? messages.impact
       : strike ? say({ zh: "全中！", en: "Strike!" })
         : gutter ? gutterText
+          : compactHud.matches ? (count ? say({ zh: "好球！", en: "Nice!" }) : say({ zh: "未击中", en: "Miss!" }))
           : say({ zh: `倒 ${count} 瓶`, en: `${count} ${count === 1 ? "pin" : "pins"} down` });
     setText(status, instruction || (settling ? hitText : messages[phase]));
     keys.hidden = !instruction;
@@ -373,13 +375,30 @@ function createHud() {
       ? say({ zh: "触屏 / 鼠标 / 空格键 / 回车键", en: "Touch / mouse / Space / Enter" })
       : say({ zh: "再次按住同一按键", en: "Use the same button again" }));
     if (help.getAttribute("aria-pressed") !== String(guide)) help.setAttribute("aria-pressed", String(guide));
+    meter.hidden = phase !== "ready" && phase !== "power";
+    if (boundsDirty || phase !== previousPhase || guide !== previousGuide) {
+      bounds = { headerBottom: header.offsetTop + header.offsetHeight, promptHeight: prompt.offsetHeight };
+      boundsDirty = false;
+      previousPhase = phase;
+      previousGuide = guide;
+    }
+    const anchor = drawScene(bounds);
+    if (settling && anchor) prompt.style.setProperty("--status-align", anchor.promptSide);
+    tally.hidden = !(settling && anchor && (count || gutter) && countAge < 0.72);
+    if (!tally.hidden) {
+      setText(tally, gutter ? gutterText : say({ zh: `+${count}`, en: `+${count}` }));
+      tally.style.setProperty("--tally-x", `${anchor.x}%`);
+      tally.style.setProperty("--tally-y", `${Math.max(38, anchor.y)}%`);
+      tally.style.animationDelay = `${-countAge}s`;
+      tally.classList.toggle("bowling-tally--gutter", gutter);
+      tally.classList.toggle("bowling-tally--strike", strike);
+    }
     hand.hidden = !instruction || phase !== "aim" || !anchor;
     if (!hand.hidden) {
       hand.style.left = `${anchor.x}%`;
       hand.style.top = `${anchor.y}%`;
       hand.classList.toggle("bowling-hand--tap", anchor.centered);
     }
-    meter.hidden = phase !== "ready" && phase !== "power";
     if (!meter.hidden) {
       const power = phase === "power" ? rules.powerAt(now - round.chargeAt) : 0;
       needle.style.left = `${power * 100}%`;
@@ -400,8 +419,9 @@ function start() {
     const now = clock.time;
     commit(rules.atTime(round, now));
     const aim = round.phase === "aim" ? sweptAim(round, now) : round.aim;
-    const anchor = show(round, now, elapsed, { reduced: motion.matches, guide, plan: lastImpact, aim });
-    showHud(now, anchor);
+    showHud(now, bounds => show(round, now, elapsed, {
+      reduced: motion.matches, guide, plan: lastImpact, aim, ...bounds,
+    }));
   }
   everyFrame(clock, draw, page.root, () => {
     cancelInput();
