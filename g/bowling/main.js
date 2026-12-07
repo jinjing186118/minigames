@@ -367,8 +367,8 @@ function createHud() {
     const hitText = countAge >= (lastImpact?.settledAt ?? 0) ? messages.impact
       : strike ? say({ zh: "全中！", en: "Strike!" })
         : gutter ? gutterText
-          : compactHud.matches ? (count ? say({ zh: "好球！", en: "Nice!" }) : say({ zh: "未击中", en: "Miss!" }))
-          : say({ zh: `倒 ${count} 瓶`, en: `${count} ${count === 1 ? "pin" : "pins"} down` });
+          : compactHud.matches && !count ? say({ zh: "未击中", en: "Miss!" })
+            : say({ zh: `倒 ${count} 瓶`, en: `${count} ${count === 1 ? "pin" : "pins"}${compactHud.matches ? "" : " down"}` });
     setText(status, instruction || (settling ? hitText : messages[phase]));
     keys.hidden = !instruction;
     if (instruction) setText(keys, phase === "aim"
