@@ -167,35 +167,65 @@
   letter-spacing: 0.05em;
 }
 
-.bowling-strike-pop .bowling-frame {
-  animation: bowling-bump 0.42s ease-out;
-}
-
 .bowling-score-pop {
   animation: bowling-bump 0.36s 0.19s both ease-out;
 }
 
 .bowling-tally {
   position: absolute;
+  z-index: 1;
+  top: var(--tally-y);
+  left: var(--tally-x);
   border: 1px solid #ffd798;
   border-radius: 999px;
-  padding: 3px 12px 4px;
+  padding: 4px 13px 5px;
   background: #592d20;
   color: #ffdf9e;
   box-shadow: 0 2px 5px #301d1a7a;
-  font-size: clamp(19px, 5.8cqw, 32px);
+  font-size: clamp(24px, 8cqw, 42px);
   font-weight: 850;
   font-variant-numeric: tabular-nums;
   line-height: 1;
-  transform: translate(-50%, -50%);
-  animation: bowling-tally-rise 0.88s both;
+  transform: translate(-50%, -108%);
+  animation: bowling-tally-rise 0.72s both paused;
 }
 
 .bowling-tally--gutter {
   border-color: #e7c6a1;
   background: #432e29;
   color: #fff0d7;
-  font-size: clamp(13px, 3.5cqw, 18px);
+  font-size: clamp(22px, 7cqw, 34px);
+}
+
+.bowling-tally.bowling-tally--strike {
+  inset: 28% auto auto 50%;
+}
+
+.bowling-celebrating .bowling-scoreboard {
+  visibility: hidden;
+}
+
+.bowling-celebration {
+  position: absolute;
+  top: 37.5%;
+  left: 50%;
+  padding: 0.09em 0.27em 0.15em;
+  border: 2px solid #fff0c3;
+  border-radius: 0.22em;
+  background: #672c20;
+  color: #ffd66f;
+  box-shadow: 0 0.065em 0 #3b241b, 0 0.12em 0.3em #321b1e6e;
+  font: 900 clamp(33px, 15cqw, 77px)/1 Georgia, ui-serif, serif;
+  letter-spacing: -0.065em;
+  text-shadow: 0 2px 0 #3f2219;
+  white-space: nowrap;
+  transform: translate(-50%, -100%);
+  animation: bowling-celebrate 0.95s both paused;
+}
+
+.bowling-celebration:lang(zh) {
+  font-family: system-ui, sans-serif;
+  letter-spacing: 0;
 }
 
 @keyframes bowling-bump {
@@ -205,11 +235,19 @@
 }
 
 @keyframes bowling-tally-rise {
-  0% { opacity: 0; transform: translate(-50%, -35%) scale(0.82); }
-  17% { opacity: 1; transform: translate(-50%, -54%) scale(1.06); }
-  42% { transform: translate(-50%, -62%); }
+  0% { opacity: 0.85; transform: translate(-50%, -108%) scale(0.88); }
+  23% { opacity: 1; transform: translate(-50%, -121%) scale(1.08); }
+  44% { transform: translate(-50%, -142%); }
   74% { opacity: 1; }
-  100% { opacity: 0; transform: translate(-50%, -90%); }
+  100% { opacity: 0; transform: translate(-50%, -187%); }
+}
+
+@keyframes bowling-celebrate {
+  0% { transform: translate(-50%, -100%) scale(0.78); }
+  22% { transform: translate(-50%, -100%) scale(1.10); }
+  40% { transform: translate(-50%, -100%) scale(0.96); }
+  55%, 84% { opacity: 1; transform: translate(-50%, -100%) scale(1); }
+  100% { opacity: 0; }
 }
 
 .bowling-prompt {
@@ -325,7 +363,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .bowling-hand svg,
-  .bowling-strike-pop .bowling-frame,
+  .bowling-celebration,
   .bowling-score-pop,
   .bowling-tally {
     animation: none;
@@ -380,6 +418,15 @@
 }
 
 @media (max-height: 500px) {
+  .bowling-closeup .bowling-scoreboard {
+    visibility: hidden;
+  }
+
+  .bowling-celebration {
+    top: 44%;
+    font-size: clamp(30px, 12cqw, 50px);
+  }
+
   .bowling-prompt {
     padding-bottom: max(6px, env(safe-area-inset-bottom));
   }
@@ -392,6 +439,33 @@
   .bowling-status {
     padding-block: 5px;
   }
+}
+
+@media (max-height: 440px) {
+  .bowling-celebration {
+    top: max(43%, 137px);
+    left: 37%;
+    font-size: clamp(24px, 9cqw, 40px);
+  }
+
+  .bowling-tally.bowling-tally--strike {
+    inset: max(42.5%, 135px) auto auto 80%;
+    padding-inline: 6px;
+    font-size: clamp(17px, 6cqw, 25px);
+  }
+}
+
+@media (max-height: 440px) and (prefers-reduced-motion: no-preference) {
+  .bowling-tally.bowling-tally--strike {
+    animation-name: bowling-tally-compact-rise;
+  }
+}
+
+@keyframes bowling-tally-compact-rise {
+  0% { transform: translate(-50%, -106%) scale(0.9); }
+  28% { transform: translate(-50%, -110%) scale(1.05); }
+  74% { opacity: 1; transform: translate(-50%, -126%); }
+  100% { opacity: 0; transform: translate(-50%, -136%); }
 }
 
 @media (max-height: 360px) {

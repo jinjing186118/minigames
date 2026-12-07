@@ -1,13 +1,27 @@
-import { LANE_EDGE, aimAt, ballX, pins, rollProgress } from "./rules.js";
+import { LANE_EDGE, ballX, pins, rollProgress } from "./rules.js";
 
 const BALL_Z = 2.65;
 const PIN_Z = -10;
 const BALL_RADIUS = 0.245;
+const PIN_HEIGHT = 0.716;
+const PIN_BELLY = 0.15;
 const LANE_LENGTH = BALL_Z - PIN_Z;
 const PIT_Z = -12.36;
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const smooth = (x) => { const p = clamp(x); return p * p * (3 - 2 * p); };
 const drift = (x) => 1 - (1 - clamp(x)) ** 3;
+
+function contactPoint(shot) {
+  const pin = pins[shot.pinIds[0]];
+  if (!pin) return { x: shot.hitX, z: PIN_Z };
+  // The judge is authoritative; place the rendered ball against its first pin.
+  const offset = clamp(shot.hitX - pin.x, -0.21, 0.21);
+  const reach = BALL_RADIUS + PIN_BELLY - 0.02;
+  return {
+    x: pin.x + offset,
+    z: PIN_Z - pin.back + Math.sqrt(reach ** 2 - offset ** 2),
+  };
+}
 
 export function impactPlan(shot) {
   const { aim, power, hitX, pinIds } = shot;
@@ -24,12 +38,12 @@ export function impactPlan(shot) {
   const contacts = pinIds.map((id) => {
     const { x, back } = pins[id];
     const side = Math.sign(x - hitX) || (unit(id, 1) < 0.5 ? -1 : 1);
-    const dx = side * (0.18 + 0.57 * unit(id, 2));
+    const dx = side * (0.12 + 0.37 * unit(id, 2));
     const dz = Math.min(PIN_Z - back - PIT_Z - 0.22, 0.35 + 1.46 * unit(id, 3));
     const pin = {
-      id, delay, dx, dz, yaw: -Math.atan2(dx, dz),
+      id, delay, dx, dz, yaw: clamp(-Math.atan2(dx, dz), -0.60, 0.60),
       pitch: 1.47 + 0.18 * unit(id, 4), spin: (unit(id, 5) - 0.5) * 2.8,
-      hop: 0.06 + 0.29 * unit(id, 6), duration: 0.21 + 0.19 * unit(id, 7),
+      hop: 0.06 + 0.24 * unit(id, 6), duration: 0.21 + 0.19 * unit(id, 7),
       tone: 860 + 670 * unit(id, 8),
     };
     delay += 0.018 + unit(id, 9) * 0.010;
@@ -44,21 +58,27 @@ export function impactPlan(shot) {
     });
     return near ? { wobble: near.delay + 0.04, yaw: -near.yaw } : {};
   });
-  const particles = Array.from({ length: count ? 4 + count * 2 : 0 }, (_, id) => {
-    const ribbon = count === pins.length && id >= 10;
+  const strike = count === pins.length;
+  const particles = Array.from({ length: strike ? 30 : count ? 4 + count * 2 : shot.gutter ? 8 : 0 }, (_, id) => {
+    const ribbon = strike && id >= 8;
+    const dust = shot.gutter;
+    const side = id % 2 ? -1 : 1;
     return {
-      ribbon,
-      vx: (unit(id, 10) - 0.5) * (ribbon ? 7 : 5),
+      ribbon, dust, side,
+      vx: ribbon ? side * (0.4 + unit(id, 10) * 1.65) : (unit(id, 10) - 0.5) * (dust ? 0.7 : 5),
       vz: (unit(id, 11) - 0.5) * 2.2,
-      vy: 0.7 + unit(id, 12) * (ribbon ? 1.5 : 2.4),
+      vy: ribbon ? 1.6 + unit(id, 12) * 1.7 : dust ? 0.8 + unit(id, 12) * 0.5 : 0.7 + unit(id, 12) * 2.4,
       spin: (2 * unit(id, 13) - 1) * 10,
-      size: (ribbon ? 0.09 : 0.04) + unit(id, 14) * 0.06,
-      life: (ribbon ? 0.43 : 0.19) + 0.17 * unit(id, 15),
-      color: ribbon ? [0xffca4c, 0xf95a53, 0x95c77b, 0xf8dd9a][id % 4]
-        : [0xffd065, 0xb96528, 0xffecaf][id % 3],
+      size: (ribbon ? 0.14 : dust ? 0.065 : 0.04) + unit(id, 14) * 0.08,
+      life: (ribbon ? 0.56 : dust ? 0.34 : 0.19) + 0.17 * unit(id, 15),
+      color: ribbon ? [0xffcb40, 0xe23c59, 0x56b5a2, 0xffecbf, 0x735cb5][id % 5]
+        : dust ? [0xe1c8a6, 0xb99e84, 0xe9d5ba][id % 3] : [0xffd065, 0xb96528, 0xffecaf][id % 3],
     };
   });
-  return { count, stop, trauma, contacts, byId, particles };
+  const settledAt = count ? Math.max(0.51, stop + Math.max(...byId.map(({ topple, wobble }) =>
+    topple ? topple.delay + Math.max(topple.duration, topple.duration * 0.75 + 0.13) : (wobble ?? 0) + 0.32,
+  ))) : 0.56;
+  return { count, stop, trauma, contacts, byId, particles, settledAt };
 }
 
 function mapleGrain(THREE) {
@@ -148,9 +168,9 @@ export function createBowlingScene(stage) {
   const glaze = finish(0xfff2da, 0.28);
   const stripe = finish(0xf2564d, 0.36);
   const pinBody = new THREE.LatheGeometry([
-    [0, 0], [0.093, 0], [0.127, 0.075], [0.15, 0.17], [0.141, 0.25],
+    [0, 0], [0.093, 0], [0.127, 0.075], [PIN_BELLY, 0.17], [0.141, 0.25],
     [0.106, 0.34], [0.07, 0.43], [0.068, 0.50], [0.087, 0.57],
-    [0.086, 0.64], [0.061, 0.69], [0, 0.716],
+    [0.086, 0.64], [0.061, 0.69], [0, PIN_HEIGHT],
   ].map(([r, y]) => new THREE.Vector2(r, y)), 16);
   const lowerStripe = new THREE.CylinderGeometry(0.072, 0.077, 0.043, 16, 1, true);
   const upperStripe = new THREE.CylinderGeometry(0.077, 0.070, 0.044, 16, 1, true);
@@ -174,15 +194,17 @@ export function createBowlingScene(stage) {
     return { base, item, shadow: spot(x, PIN_Z - back, 0.17) };
   });
 
-  const spark = new THREE.InstancedMesh(
-    new THREE.PlaneGeometry(1, 1),
-    new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }),
-    4 + 2 * pins.length,
-  );
-  spark.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  spark.frustumCulled = false;
-  spark.visible = false;
-  scene.add(spark);
+  function particles(geometry, material, capacity) {
+    const mesh = new THREE.InstancedMesh(geometry, new THREE.MeshBasicMaterial(material), capacity);
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.frustumCulled = false;
+    mesh.visible = false;
+    scene.add(mesh);
+    return mesh;
+  }
+  const spark = particles(new THREE.PlaneGeometry(1, 1), { side: THREE.DoubleSide }, 30);
+  const dust = particles(new THREE.CircleGeometry(0.5, 8),
+    { transparent: true, opacity: 0.58, depthWrite: false, side: THREE.DoubleSide }, 8);
   const flake = new THREE.Object3D();
   const flakeColor = new THREE.Color();
   const flare = mesh(scene, new THREE.RingGeometry(0.45, 0.72, 24),
@@ -234,17 +256,19 @@ export function createBowlingScene(stage) {
 
   let cover = false;
   let compact = false;
+  let squeeze = 0;
   let compactLift = 0;
   const cameraZ = 8.15;
   const cameraY = 3.6;
   const lookZ = () => compact ? -3.2 : -1.2;
+  const playFov = () => compact ? 56 + 28 * squeeze : 42;
   function frameCamera() {
     const height = stage.canvas.clientHeight;
     compact = height < 530;
     // On short screens the rack and the ball must fit between the stacked HUD and the prompt.
-    const squeeze = Math.max(0, Math.min(1, (500 - height) / 180));
+    squeeze = clamp((500 - height) / 180);
     compactLift = 1.85 * squeeze;
-    camera.fov = cover ? 41 : compact ? 56 + 28 * squeeze : 42;
+    camera.fov = cover ? 41 : playFov();
     if (cover) {
       camera.position.set(2.34, 2.03, -4.85);
       camera.lookAt(-0.09, 0.23, -9.51);
@@ -255,6 +279,33 @@ export function createBowlingScene(stage) {
     camera.updateProjectionMatrix();
   }
   stage.onResize(frameCamera);
+
+  function followShot(shot, progress, ballZ, impact, life, plan, reduced) {
+    const settled = plan?.settledAt ?? 0;
+    const returnTime = shot ? (shot.resetAt - shot.impactAt) - settled : 0;
+    const push = reduced ? Number(impact) : impact ? 1 - smooth((life - settled) / returnTime)
+      : shot ? smooth((progress - 0.12) / 0.88) : 0;
+    const wide = shot && !shot.pinIds.length ? clamp(Math.abs(shot.hitX) / LANE_EDGE) : 0;
+    const side = shot?.hitX < 0 ? -1 : 1;
+    const deckZ = -8.5;
+    const fov = THREE.MathUtils.lerp(playFov(), 49 + 13 * wide, push);
+    if (camera.fov !== fov) {
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+    }
+    const trauma = impact && !reduced ? Math.max(0, (plan?.trauma ?? 0) - 2.1 * life) : 0;
+    const shake = 0.23 * trauma ** 2;
+    const shift = shake * Math.sin(101 * life);
+    const lift = shake * 0.43 * Math.sin(79 * life);
+    const wantedZ = THREE.MathUtils.lerp(cameraZ, deckZ, push);
+    // Let the ball lead the camera into the close-up, rather than racing past it.
+    const z = shot && !impact && !reduced ? Math.max(wantedZ, ballZ + 1.10 + (1 - push) * 2.8) : wantedZ;
+    camera.position.set(side * (0.9 + 0.45 * wide) * push + shift,
+      THREE.MathUtils.lerp(cameraY, 4.5, push) + lift, z);
+    camera.lookAt(side * 0.56 * wide * push + shift,
+      THREE.MathUtils.lerp(compactLift, 0.75 + 0.10 * squeeze, push),
+      THREE.MathUtils.lerp(lookZ(), -11.12, push) + z - wantedZ);
+  }
 
   function animateRack(plan, t, life, reduced) {
     const opacity = 1 - smooth((life - 0.77) / 0.18);
@@ -290,58 +341,63 @@ export function createBowlingScene(stage) {
     }
   }
 
-  function impactEffects(shot, plan, life, reduced) {
+  function impactEffects(shot, contact, plan, life, reduced) {
     const pulse = plan?.count && life < 0.13 ? (1 - life / 0.13) ** 2 : 0;
     flare.visible = pulse > 0;
     if (pulse) {
-      flare.position.x = shot.hitX;
+      flare.position.set(contact.x, 0.018, contact.z);
       flare.material.opacity = pulse * 0.86;
       flare.scale.setScalar(reduced ? 0.74 : 0.62 + life * 2.3);
     }
-    flash.position.set(shot?.hitX ?? 0, 0.46, PIN_Z + 0.12);
-    flash.intensity = pulse * (plan?.count ?? 0) * 0.14;
+    flash.position.set(contact?.x ?? 0, 0.46, (contact?.z ?? PIN_Z) + 0.12);
+    flash.intensity = pulse * (plan?.count ?? 0) * 0.07;
     let visible = 0;
+    const burst = shot?.gutter ? dust : spark;
+    spark.visible = dust.visible = false;
     if (!reduced && plan) {
       for (const p of plan.particles) {
-        const t = life - (p.ribbon ? 0.08 : 0);
+        const t = life - (p.ribbon ? 0.04 : 0);
         if (t < 0 || t >= p.life) continue;
         const size = p.size * Math.sqrt(1 - t / p.life);
-        flake.position.set((p.ribbon ? shot.hitX * 0.4 : shot.hitX) + p.vx * t,
-          (p.ribbon ? 0.9 : 0.25) + p.vy * t - 3.4 * t * t, PIN_Z + p.vz * t);
-        flake.rotation.set(t * p.spin, t * p.spin * 0.8, p.spin + t * p.spin);
-        flake.scale.set(size * (p.ribbon ? 0.55 : 0.8), size * (p.ribbon ? 1.8 : 1), size);
+        const origin = p.ribbon ? p.side * 0.43 : clamp(contact.x, -1.53, 1.53);
+        flake.position.set(origin + p.vx * t,
+          (p.ribbon ? 1.12 : p.dust ? 0.06 : 0.22) + p.vy * t - (p.dust ? 2.4 : 3.4) * t * t,
+          (p.ribbon ? PIN_Z - 1.05 : contact.z) + p.vz * t);
+        if (p.dust) flake.quaternion.copy(camera.quaternion);
+        else flake.rotation.set(t * p.spin, t * p.spin * 0.8, p.spin + t * p.spin);
+        flake.scale.set(size * (p.ribbon ? 0.65 : 0.8), size * (p.ribbon ? 1.45 : 1), size);
         flake.updateMatrix();
-        spark.setMatrixAt(visible, flake.matrix);
-        spark.setColorAt(visible, flakeColor.setHex(p.color));
+        burst.setMatrixAt(visible, flake.matrix);
+        burst.setColorAt(visible, flakeColor.setHex(p.color));
         visible += 1;
       }
     }
-    spark.count = visible;
-    spark.visible = visible > 0;
+    burst.count = visible;
+    burst.visible = visible > 0;
     if (visible) {
-      spark.instanceMatrix.needsUpdate = true;
-      spark.instanceColor.needsUpdate = true;
+      burst.instanceMatrix.needsUpdate = true;
+      burst.instanceColor.needsUpdate = true;
     }
   }
 
-  return (round, now, elapsed, { reduced, bare, guide: teaching, plan } = {}) => {
+  return (round, now, elapsed, { reduced, bare, guide: teaching, plan, aim } = {}) => {
     if (cover !== Boolean(bare)) {
       cover = Boolean(bare);
       stage.onResize(frameCamera);
     }
     const { phase, shot } = round;
-    const impact = phase === "impact" || (phase === "done" && shot);
+    const impact = phase === "impact" || (phase === "done" && Boolean(shot));
     const life = impact ? Math.max(0, now - shot.impactAt) : 0;
     const t = impact ? Math.max(0, life - (reduced ? 0 : plan?.stop ?? 0)) : 0;
     animateRack(impact ? plan : null, t, life, reduced);
-    impactEffects(shot, impact ? plan : null, life, reduced);
-
+    const progress = shot ? rollProgress(shot, now) : 0;
+    const contact = shot ? contactPoint(shot) : null;
     let x = 0, y = BALL_RADIUS, z = BALL_Z, spin = 0;
     if (shot) {
-      const progress = rollProgress(shot, now);
-      x = clamp(ballX(shot.aim, shot.hook, progress), -1.62, 1.62);
+      const approach = smooth((progress - 0.76) / 0.24);
+      x = clamp(ballX(shot.aim, shot.hook, progress) + (contact.x - shot.hitX) * approach, -1.62, 1.62);
       y -= Math.min(0.155, Math.max(0, Math.abs(x) - LANE_EDGE) * 0.95);
-      z -= progress * LANE_LENGTH;
+      z = THREE.MathUtils.lerp(BALL_Z, contact.z, progress);
       if (impact && !reduced) {
         const carry = 1 - Math.exp(-t * (plan?.count ? 5.2 - plan.count * 0.19 : 5.6));
         const nearest = plan?.contacts[0];
@@ -353,24 +409,14 @@ export function createBowlingScene(stage) {
       spin = -(BALL_Z - z) / BALL_RADIUS;
     }
     if (cover) { x = 0.15; z = -8.01; spin = -0.2; }
-    if (!cover) {
-      const travel = shot && !reduced ? rollProgress(shot, now) : 0;
-      const follow = travel * travel * (3 - 2 * travel);
-      const trauma = impact && !reduced ? Math.max(0, (plan?.trauma ?? 0) - 2.1 * life) : 0;
-      const shake = 0.37 * trauma ** 2;
-      const shift = shake * Math.sin(101 * life);
-      const lift = shake * 0.43 * Math.sin(79 * life);
-      const pan = impact ? clamp(shot.hitX, -1.62, 1.62) : x;
-      camera.position.set(pan * 0.25 * follow + shift, cameraY - 0.25 * follow + lift, cameraZ - 1.4 * follow);
-      camera.lookAt(pan * 0.35 * follow + shift, compactLift + 0.34 * follow, lookZ() - 0.4 * follow);
-    }
+    if (!cover) followShot(shot, progress, z, impact, life, plan, reduced);
+    impactEffects(shot, contact, impact ? plan : null, life, reduced);
     ball.position.set(x, y, z);
     ball.rotation.set(spin - 0.14, -0.27, 0.12);
     ball.visible = !impact || (reduced ? life < 0.48 : y > -0.20 && t < 0.76);
     ballShadow.position.set(x, 0.009, z);
     ballShadow.visible = ball.visible && y === BALL_RADIUS;
 
-    const aim = phase === "aim" ? aimAt(now - round.aimAt) : round.aim;
     guide.visible = target.visible = !cover && (phase === "aim" || phase === "ready" || phase === "power");
     if (guide.visible) {
       guide.position.z = BALL_Z;
@@ -387,8 +433,16 @@ export function createBowlingScene(stage) {
       return { x: (handAnchor.x + 1) * 50, y: (1 - handAnchor.y) * 50, centered: Math.abs(aim) < 0.23 };
     }
     if (impact) {
-      feedbackAnchor.set(clamp(shot.hitX, -1.1, 1.1), 0.05, PIN_Z + 2.15).project(camera);
-      return { x: clamp((feedbackAnchor.x + 1) * 50, 24, 76), y: (1 - feedbackAnchor.y) * 50 };
+      if (shot.gutter) {
+        feedbackAnchor.set(clamp(shot.hitX, -1.53, 1.53), 0.45, PIN_Z - 0.25).project(camera);
+        return { x: clamp((feedbackAnchor.x + 1) * 50, 24, 76), y: clamp((1 - feedbackAnchor.y) * 50, 53, 72) };
+      }
+      let crown = -1;
+      for (const { x: pinX, back } of pins) {
+        feedbackAnchor.set(pinX, PIN_HEIGHT, PIN_Z - back).project(camera);
+        crown = Math.max(crown, feedbackAnchor.y);
+      }
+      return { x: 50 + shot.hitX * 25, y: (1 - crown) * 50 };
     }
   };
 }

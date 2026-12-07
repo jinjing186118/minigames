@@ -76,17 +76,17 @@ function impactSound(shot, { count, stop, contacts }, reduced) {
     const source = noiseSource();
     const filter = context.createBiquadFilter();
     filter.type = "lowpass";
-    filter.frequency.value = count ? 450 + count * 62 : 280;
+    filter.frequency.value = count ? 450 + count * 62 : shot.gutter ? 350 : 280;
     const gain = context.createGain();
     const now = context.currentTime;
-    gain.gain.setValueAtTime(count ? 0.24 + count * 0.021 : 0.16, now);
+    gain.gain.setValueAtTime(count ? 0.24 + count * 0.021 : shot.gutter ? 0.30 : 0.16, now);
     gain.gain.setTargetAtTime(0, now, 0.025 + count * 0.002);
     source.connect(filter).connect(gain).connect(bus);
     source.start(now);
     source.stop(now + 0.20);
   }
   ping(count ? 120 - count * 4 : shot.gutter ? 69 : 88, {
-    length: 0.17, level: count ? 0.14 + count * 0.008 : 0.1, wave: "triangle",
+    length: 0.17, level: count ? 0.14 + count * 0.008 : shot.gutter ? 0.18 : 0.10, wave: "triangle",
   });
   for (const pin of contacts) {
     ping(pin.tone, {
@@ -141,9 +141,16 @@ function commit(next) {
   }
 }
 
+function sweptAim(state, now) {
+  return rules.aimAt((now - state.aimAt) * (state.deadline === Infinity ? 0.5 : 1));
+}
+
 function press(now) {
   if (round.phase === "title" || round.phase === "done") return false;
-  const next = rules.press(round, now);
+  let next = rules.press(round, now);
+  if (round.phase === "aim" && next.phase === "ready" && round.deadline === Infinity) {
+    next = { ...next, aim: sweptAim(round, now) };
+  }
   commit(next);
   if (next.phase === "ready") ping(660, { length: 0.08, level: 0.09 });
   return next.phase === "ready" || next.phase === "power";
@@ -295,6 +302,8 @@ function createHud() {
   hand.innerHTML = '<svg viewBox="0 0 36 36" fill="none"><path d="M12 16V7a2.5 2.5 0 1 1 5 0v10-2a2.4 2.4 0 0 1 4.8 0v2a2.4 2.4 0 0 1 4.8 0v2a2.4 2.4 0 0 1 4.8 0v4.5c0 5-3.5 9-8.5 9h-2.7a8 8 0 0 1-6-2.8l-6-7.2a2.6 2.6 0 0 1 3.8-3.5l2 2.1" fill="#fff5df" stroke="#512e22" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 6 4 4m16 2 3-3M6 11H2" stroke="#512e22" stroke-width="2" stroke-linecap="round"/></svg>';
   const tally = add(page.hud, "span", "bowling-tally");
   tally.setAttribute("aria-hidden", "true");
+  const celebration = add(page.hud, "span", "bowling-celebration", say({ zh: "全中！", en: "STRIKE!" }));
+  celebration.setAttribute("aria-hidden", "true");
   function setText(element, value) {
     if (element.textContent !== value) element.textContent = value;
   }
@@ -303,7 +312,7 @@ function createHud() {
     const { phase, results, deadline } = round;
     board.hidden = scoreboard.hidden = prompt.hidden = help.hidden = phase === "title" || phase === "done";
     if (board.hidden) {
-      hand.hidden = meter.hidden = tally.hidden = true;
+      hand.hidden = meter.hidden = tally.hidden = celebration.hidden = true;
       return;
     }
     const practice = deadline === Infinity;
@@ -313,6 +322,8 @@ function createHud() {
     const count = lastShot?.pinIds.length ?? 0;
     const strike = count === rules.pins.length;
     const countAge = settling ? now - lastShot.impactAt : 0;
+    page.hud.classList.toggle("bowling-closeup", settling);
+    page.hud.classList.toggle("bowling-celebrating", settling && strike);
     const countProgress = Math.max(0, Math.min(1, (countAge - 0.14) / 0.40));
     setText(score, String(settling ? round.score - count + Math.floor(count * countProgress) : round.score));
     score.classList.toggle("bowling-score-pop", settling && count > 0);
@@ -331,20 +342,27 @@ function createHud() {
       : practice ? say({ zh: "出球后开始计时", en: "Timer starts on release" })
         : say({ zh: "瞄准球道中间", en: "Aim down the middle" }));
     scoreboard.classList.toggle("bowling-strike", strike);
-    scoreboard.classList.toggle("bowling-strike-pop", settling && strike);
-    tally.hidden = !(settling && anchor && (count || gutter));
+    celebration.hidden = !(settling && strike);
+    tally.hidden = !(settling && anchor && (count || gutter) && countAge < 0.72);
+    if (!celebration.hidden) celebration.style.animationDelay = `${-countAge}s`;
     if (!tally.hidden) {
       setText(tally, gutter ? gutterText : say({ zh: `+${count}`, en: `+${count}` }));
-      tally.style.left = `${anchor.x}%`;
-      tally.style.top = `${anchor.y}%`;
+      tally.style.setProperty("--tally-x", `${anchor.x}%`);
+      tally.style.setProperty("--tally-y", `${Math.max(38, anchor.y)}%`);
+      tally.style.animationDelay = `${-countAge}s`;
       tally.classList.toggle("bowling-tally--gutter", gutter);
+      tally.classList.toggle("bowling-tally--strike", strike);
     }
     const instruction = guide && guideMessages[phase];
     step.hidden = !instruction;
     if (instruction) setText(step, phase === "aim"
       ? say({ zh: "1 / 2 · 瞄准", en: "1 / 2 · Aim" })
       : say({ zh: "2 / 2 · 蓄力", en: "2 / 2 · Power" }));
-    setText(status, instruction || messages[phase]);
+    const hitText = countAge >= (lastImpact?.settledAt ?? 0) ? messages.impact
+      : strike ? say({ zh: "全中！", en: "Strike!" })
+        : gutter ? gutterText
+          : say({ zh: `倒 ${count} 瓶`, en: `${count} ${count === 1 ? "pin" : "pins"} down` });
+    setText(status, instruction || (settling ? hitText : messages[phase]));
     keys.hidden = !instruction;
     if (instruction) setText(keys, phase === "aim"
       ? say({ zh: "触屏 / 鼠标 / 空格键 / 回车键", en: "Touch / mouse / Space / Enter" })
@@ -376,7 +394,8 @@ function start() {
     if (bare) return;
     const now = clock.time;
     commit(rules.atTime(round, now));
-    const anchor = show(round, now, elapsed, { reduced: motion.matches, guide, plan: lastImpact });
+    const aim = round.phase === "aim" ? sweptAim(round, now) : round.aim;
+    const anchor = show(round, now, elapsed, { reduced: motion.matches, guide, plan: lastImpact, aim });
     showHud(now, anchor);
   }
   everyFrame(clock, draw, page.root, () => {
