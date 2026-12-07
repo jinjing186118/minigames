@@ -78,7 +78,8 @@ export function impactPlan(shot) {
   const settledAt = count ? Math.max(0.51, stop + Math.max(...byId.map(({ topple, wobble }) =>
     topple ? topple.delay + Math.max(topple.duration, topple.duration * 0.75 + 0.13) : (wobble ?? 0) + 0.32,
   ))) : 0.56;
-  return { count, stop, trauma, contacts, byId, particles, settledAt };
+  const returnAt = strike ? Math.max(settledAt, 0.81) : settledAt;
+  return { count, stop, trauma, contacts, byId, particles, settledAt, returnAt };
 }
 
 function mapleGrain(THREE) {
@@ -253,6 +254,7 @@ export function createBowlingScene(stage) {
   arrow.rotation.x = -Math.PI / 2;
   const handAnchor = new THREE.Vector3();
   const feedbackAnchor = new THREE.Vector3();
+  const ballView = new THREE.Vector3();
 
   let cover = false;
   let compact = false;
@@ -280,10 +282,48 @@ export function createBowlingScene(stage) {
   }
   stage.onResize(frameCamera);
 
+  function frameApproach(x, y, z) {
+    camera.worldToLocal(ballView.set(x, y, z));
+    const depth = -ballView.z;
+    const lowerEdge = Math.atan2(ballView.y, depth)
+      - Math.asin(BALL_RADIUS / Math.hypot(ballView.y, depth));
+    let crown = -Math.PI / 2;
+    for (const { x: pinX, back } of pins) {
+      camera.worldToLocal(feedbackAnchor.set(pinX, PIN_HEIGHT, PIN_Z - back));
+      crown = Math.max(crown, Math.atan2(feedbackAnchor.y, -feedbackAnchor.z));
+    }
+    const height = stage.canvas.clientHeight;
+    const belowBoard = 1 - 330 / height;
+    const abovePrompt = -1 + 104 / height;
+    const promptEdge = half => Math.atan(abovePrompt * Math.tan(half));
+    const boardEdge = half => Math.atan(belowBoard * Math.tan(half));
+    const baseHalf = THREE.MathUtils.degToRad(camera.fov / 2);
+    const correction = promptEdge(baseHalf) - lowerEdge;
+    const ease = 0.018;
+    const needed = correction >= ease ? correction : Math.max(0, correction + ease) ** 2 / (4 * ease);
+    if (!needed) return;
+    // Widen only if tilting to keep the ball on screen would push the rack under the HUD.
+    let half = baseHalf;
+    const rackRoom = boardEdge(half) - crown;
+    if (needed > rackRoom && belowBoard > abovePrompt) {
+      let upper = Math.max(half, Math.PI / 3.3);
+      for (let step = 0; step < 8; step += 1) {
+        const mid = (half + upper) / 2;
+        if (boardEdge(mid) - promptEdge(mid) < crown - lowerEdge) half = mid;
+        else upper = mid;
+      }
+      half = upper;
+      camera.fov = THREE.MathUtils.radToDeg(2 * half);
+      camera.updateProjectionMatrix();
+    }
+    const tilt = half === baseHalf ? needed : Math.max(0, promptEdge(half) - lowerEdge);
+    if (tilt) camera.rotateX(-tilt);
+  }
+
   function followShot(shot, progress, ballZ, impact, life, plan, reduced) {
-    const settled = plan?.settledAt ?? 0;
-    const returnTime = shot ? (shot.resetAt - shot.impactAt) - settled : 0;
-    const push = reduced ? Number(impact) : impact ? 1 - smooth((life - settled) / returnTime)
+    const returnAt = plan?.returnAt ?? 0;
+    const returnTime = shot ? (shot.resetAt - shot.impactAt) - returnAt : 0;
+    const push = reduced ? Number(impact) : impact ? 1 - smooth((life - returnAt) / returnTime)
       : shot ? smooth((progress - 0.12) / 0.88) : 0;
     const wide = shot && !shot.pinIds.length ? clamp(Math.abs(shot.hitX) / LANE_EDGE) : 0;
     const side = shot?.hitX < 0 ? -1 : 1;
@@ -409,7 +449,10 @@ export function createBowlingScene(stage) {
       spin = -(BALL_Z - z) / BALL_RADIUS;
     }
     if (cover) { x = 0.15; z = -8.01; spin = -0.2; }
-    if (!cover) followShot(shot, progress, z, impact, life, plan, reduced);
+    if (!cover) {
+      followShot(shot, progress, z, impact, life, plan, reduced);
+      if (shot && !reduced && !impact) frameApproach(x, y, z);
+    }
     impactEffects(shot, contact, impact ? plan : null, life, reduced);
     ball.position.set(x, y, z);
     ball.rotation.set(spin - 0.14, -0.27, 0.12);
@@ -433,16 +476,18 @@ export function createBowlingScene(stage) {
       return { x: (handAnchor.x + 1) * 50, y: (1 - handAnchor.y) * 50, centered: Math.abs(aim) < 0.23 };
     }
     if (impact) {
+      ballView.set(x, y, z).project(camera);
+      const promptSide = ballView.x > 0 ? "start" : "end";
       if (shot.gutter) {
         feedbackAnchor.set(clamp(shot.hitX, -1.53, 1.53), 0.45, PIN_Z - 0.25).project(camera);
-        return { x: clamp((feedbackAnchor.x + 1) * 50, 24, 76), y: clamp((1 - feedbackAnchor.y) * 50, 53, 72) };
+        return { x: clamp((feedbackAnchor.x + 1) * 50, 24, 76), y: clamp((1 - feedbackAnchor.y) * 50, 53, 72), promptSide };
       }
       let crown = -1;
       for (const { x: pinX, back } of pins) {
         feedbackAnchor.set(pinX, PIN_HEIGHT, PIN_Z - back).project(camera);
         crown = Math.max(crown, feedbackAnchor.y);
       }
-      return { x: 50 + shot.hitX * 25, y: (1 - crown) * 50 };
+      return { x: 50 + shot.hitX * 25, y: (1 - crown) * 50, promptSide };
     }
   };
 }

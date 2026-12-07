@@ -198,24 +198,28 @@
 }
 
 .bowling-tally.bowling-tally--strike {
-  inset: 28% auto auto 50%;
+  inset: var(--strike-y) auto auto 83%;
 }
 
 .bowling-celebrating .bowling-scoreboard {
   visibility: hidden;
 }
 
+.bowling-celebrating {
+  --strike-y: 30.5%;
+}
+
 .bowling-celebration {
   position: absolute;
-  top: 37.5%;
-  left: 50%;
+  top: var(--strike-y);
+  left: 39%;
   padding: 0.09em 0.27em 0.15em;
   border: 2px solid #fff0c3;
   border-radius: 0.22em;
   background: #672c20;
   color: #ffd66f;
   box-shadow: 0 0.065em 0 #3b241b, 0 0.12em 0.3em #321b1e6e;
-  font: 900 clamp(33px, 15cqw, 77px)/1 Georgia, ui-serif, serif;
+  font: 900 clamp(26px, 13cqw, 66px)/1 Georgia, ui-serif, serif;
   letter-spacing: -0.065em;
   text-shadow: 0 2px 0 #3f2219;
   white-space: nowrap;
@@ -246,8 +250,8 @@
   0% { transform: translate(-50%, -100%) scale(0.78); }
   22% { transform: translate(-50%, -100%) scale(1.10); }
   40% { transform: translate(-50%, -100%) scale(0.96); }
-  55%, 84% { opacity: 1; transform: translate(-50%, -100%) scale(1); }
-  100% { opacity: 0; }
+  55%, 84% { opacity: 1; transform: translate(-50%, -100%); }
+  100% { opacity: 0; transform: translate(-50%, -100%); }
 }
 
 .bowling-prompt {
@@ -277,6 +281,16 @@
   font-weight: 800;
   line-height: 1.2;
   box-shadow: 0 2px 6px #47261955;
+}
+
+@media (min-height: 501px) {
+  .bowling-closeup .bowling-prompt {
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+
+  .bowling-closeup .bowling-status {
+    justify-self: var(--status-align, center);
+  }
 }
 
 .bowling-step,
@@ -423,8 +437,11 @@
   }
 
   .bowling-celebration {
-    top: 44%;
     font-size: clamp(30px, 12cqw, 50px);
+  }
+
+  .bowling-celebrating {
+    --strike-y: max(40%, 137px);
   }
 
   .bowling-prompt {
@@ -442,14 +459,21 @@
 }
 
 @media (max-height: 440px) {
+  .bowling-board {
+    padding-block: 2px;
+  }
+
+  .bowling-celebrating {
+    --strike-y: max(40%, 133px);
+  }
+
   .bowling-celebration {
-    top: max(43%, 137px);
     left: 37%;
-    font-size: clamp(24px, 9cqw, 40px);
+    font-size: clamp(22px, 9cqw, 40px);
   }
 
   .bowling-tally.bowling-tally--strike {
-    inset: max(42.5%, 135px) auto auto 80%;
+    left: 80%;
     padding-inline: 6px;
     font-size: clamp(17px, 6cqw, 25px);
   }
@@ -464,8 +488,8 @@
 @keyframes bowling-tally-compact-rise {
   0% { transform: translate(-50%, -106%) scale(0.9); }
   28% { transform: translate(-50%, -110%) scale(1.05); }
-  74% { opacity: 1; transform: translate(-50%, -126%); }
-  100% { opacity: 0; transform: translate(-50%, -136%); }
+  74% { opacity: 1; transform: translate(-50%, -117%); }
+  100% { opacity: 0; transform: translate(-50%, -120%); }
 }
 
 @media (max-height: 360px) {

@@ -322,6 +322,7 @@ function createHud() {
     const count = lastShot?.pinIds.length ?? 0;
     const strike = count === rules.pins.length;
     const countAge = settling ? now - lastShot.impactAt : 0;
+    if (settling && anchor) prompt.style.setProperty("--status-align", anchor.promptSide);
     page.hud.classList.toggle("bowling-closeup", settling);
     page.hud.classList.toggle("bowling-celebrating", settling && strike);
     const countProgress = Math.max(0, Math.min(1, (countAge - 0.14) / 0.40));
@@ -342,9 +343,13 @@ function createHud() {
       : practice ? say({ zh: "出球后开始计时", en: "Timer starts on release" })
         : say({ zh: "瞄准球道中间", en: "Aim down the middle" }));
     scoreboard.classList.toggle("bowling-strike", strike);
-    celebration.hidden = !(settling && strike);
+    const celebrationTime = strike ? lastImpact?.returnAt ?? 0 : 0;
+    celebration.hidden = !(settling && countAge < celebrationTime);
     tally.hidden = !(settling && anchor && (count || gutter) && countAge < 0.72);
-    if (!celebration.hidden) celebration.style.animationDelay = `${-countAge}s`;
+    if (!celebration.hidden) {
+      celebration.style.animationDuration = `${celebrationTime}s`;
+      celebration.style.animationDelay = `${-countAge}s`;
+    }
     if (!tally.hidden) {
       setText(tally, gutter ? gutterText : say({ zh: `+${count}`, en: `+${count}` }));
       tally.style.setProperty("--tally-x", `${anchor.x}%`);
