@@ -52,6 +52,9 @@ const page = openGamePage(SLUG, { onPlay: beginRound, onRetry: beginRound });
 if (page) start();
 
 function beginRound() {
+  // A second key press can arrive before the browser blurs the hidden card.
+  const focused = document.activeElement;
+  if (page.root.contains(focused) && focused.closest("[hidden]")) focused.blur();
   Object.assign(round, {
     phase: "dig", mine: rules.createMine(random), startAt: null, overAt: null, doneAt: null, record: false, deepest: stored(DEEPEST_KEY),
   });
@@ -81,16 +84,15 @@ function swing(event) {
 
 function listen() {
   const { view } = page;
-  // A focused button still handles Space after the player scrolls into the article.
-  // Use the button's own bounds so a partly visible game keeps its visible controls.
-  function releaseHiddenButton() {
-    const button = document.activeElement;
-    if (!(button instanceof HTMLButtonElement) || !page.root.contains(button)) return;
-    const { top, bottom, left, right } = button.getBoundingClientRect();
-    if (bottom <= 0 || top >= innerHeight || right <= 0 || left >= innerWidth) button.blur();
+  // Keep partly visible controls usable, but release offscreen buttons and links.
+  function releaseHiddenControl() {
+    const control = document.activeElement;
+    if (!page.root.contains(control) || !control.matches("button, a")) return;
+    const { top, bottom, left, right } = control.getBoundingClientRect();
+    if (bottom <= 0 || top >= innerHeight || right <= 0 || left >= innerWidth) control.blur();
   }
-  addEventListener("scroll", releaseHiddenButton, { passive: true });
-  addEventListener("resize", releaseHiddenButton);
+  addEventListener("scroll", releaseHiddenControl, { passive: true });
+  addEventListener("resize", releaseHiddenControl);
 
   view.addEventListener("pointerdown", (event) => {
     if (event.pointerType === "mouse" && event.button !== 0) return;

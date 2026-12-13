@@ -208,14 +208,15 @@ function letGo(event) {
 
 function listen() {
   const { view } = page;
-  // Let Space scroll the article once the focused game button has left the viewport.
+  // Keep Space and Enter from activating game controls while reading the article.
   if ("IntersectionObserver" in window) {
-    const buttons = new IntersectionObserver((entries) => {
+    const controls = new IntersectionObserver((entries) => {
       for (const entry of entries) {
         if (entry.target === document.activeElement && !entry.isIntersecting) entry.target.blur();
       }
     });
-    for (const button of page.root.querySelectorAll("button")) buttons.observe(button);
+    // The share link receives its href only when a round ends.
+    for (const control of page.root.querySelectorAll("button, a")) controls.observe(control);
   }
 
   // Capture can outlive the pour if the glass spills before the player lets go.

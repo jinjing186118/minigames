@@ -426,7 +426,7 @@ def outputs():
     files["sitemap.xml"] = sitemap(site, games)
     host = urlparse(site["origin"]).hostname or ""
     if host and not host.endswith("github.io"):
-        files["CNAME"] = host + "\n"
+        files["CNAME"] = host
     return files
 
 
