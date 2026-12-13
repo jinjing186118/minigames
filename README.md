@@ -23,6 +23,8 @@ python3 -m http.server 8741
 - First game: http://localhost:8741/g/fill/
 - Second game: http://localhost:8741/g/mine/
 - Cut the Boss Off: http://localhost:8741/g/interrupt/ · http://localhost:8741/zh/g/interrupt/
+- Bowling: http://localhost:8741/g/bowling/ · http://localhost:8741/zh/g/bowling/
+- Clothesline: http://localhost:8741/g/clothesline/ · http://localhost:8741/zh/g/clothesline/
 
 Open it through a server; the pages use ES modules and do not work from `file://`.
 

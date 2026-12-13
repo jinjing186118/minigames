@@ -38,6 +38,30 @@ const published = [
       "en": "Tap a row once to cut in. Wait longer to score more.",
       "zh": "点一下整行打断老板，越晚拍分越高。"
     }
+  },
+  {
+    "slug": "bowling",
+    "released": "2026-12-06",
+    "name": {
+      "en": "Bowling",
+      "zh": "保龄球"
+    },
+    "pitch": {
+      "en": "Up to ten balls in a minute. Pick your line, time your release, and knock down as many pins as you can.",
+      "zh": "60 秒内最多投 10 球。看准方向，掌握松手时机，尽量多击倒球瓶。"
+    }
+  },
+  {
+    "slug": "clothesline",
+    "released": "2026-12-13",
+    "name": {
+      "en": "Clothesline",
+      "zh": "晾衣绳"
+    },
+    "pitch": {
+      "en": "Drag laundry to the pegs. Heavy loads earn more. One muddy hem wipes out your score.",
+      "zh": "把衣物拖到夹子上，越重分越高。一角碰泥就清零，记得及时收工！"
+    }
   }
 ];
 

@@ -94,5 +94,69 @@
       "en": "Cut the Boss Off, a 45-Second Timing Game",
       "zh": "别让他说完：打断僵尸老板的时机游戏"
     }
+  },
+  {
+    "slug": "bowling",
+    "released": "2026-12-06",
+    "category": {
+      "en": "Sports",
+      "zh": "体育"
+    },
+    "name": {
+      "en": "Bowling",
+      "zh": "保龄球"
+    },
+    "pitch": {
+      "en": "Up to ten balls in a minute. Pick your line, time your release, and knock down as many pins as you can.",
+      "zh": "60 秒内最多投 10 球。看准方向，掌握松手时机，尽量多击倒球瓶。"
+    },
+    "keyword": {
+      "en": "bowling game",
+      "zh": "保龄球游戏"
+    },
+    "title": {
+      "en": "Bowling Game Online – 10 Balls in 60 Seconds",
+      "zh": "保龄球游戏：60 秒挑战 10 球"
+    },
+    "description": {
+      "en": "Play a free 3D bowling game online with up to 10 balls in 60 seconds. Lock your aim, hold for power, and release at the sweet spot to knock down more pins.",
+      "zh": "在线免费玩这款 3D 保龄球游戏：60 秒内最多投 10 球。点按锁定方向，按住蓄力，在绿色区域松手，尽量多击倒球瓶。"
+    },
+    "h1": {
+      "en": "Bowling Game: How Many Pins in 60 Seconds?",
+      "zh": "保龄球游戏：60 秒能击倒多少瓶？"
+    }
+  },
+  {
+    "slug": "clothesline",
+    "released": "2026-12-13",
+    "category": {
+      "en": "Puzzle",
+      "zh": "益智"
+    },
+    "name": {
+      "en": "Clothesline",
+      "zh": "晾衣绳"
+    },
+    "pitch": {
+      "en": "Drag laundry to the pegs. Heavy loads earn more. One muddy hem wipes out your score.",
+      "zh": "把衣物拖到夹子上，越重分越高。一角碰泥就清零，记得及时收工！"
+    },
+    "keyword": {
+      "en": "clothesline game",
+      "zh": "晾衣游戏"
+    },
+    "title": {
+      "en": "Clothesline Game – Keep the Laundry Clean",
+      "zh": "晾衣游戏：晾衣绳，别让衣角碰泥"
+    },
+    "description": {
+      "en": "Play a free clothesline game online. Drag laundry to seven pegs, watch the rope sag and decide when to finish. One muddy corner wipes out your whole score.",
+      "zh": "《晾衣绳》是一款免费的在线晾衣游戏。把衣物拖到七个夹位上，越重得分越高。看准绳子下垂和回弹的幅度，在衣角碰泥前收工，保住分数。"
+    },
+    "h1": {
+      "en": "Clothesline Game: Can You Keep Seven Items Clean?",
+      "zh": "晾衣绳：七个夹位的晾衣游戏"
+    }
   }
 ]
