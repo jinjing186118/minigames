@@ -3,9 +3,30 @@
 let context = null;
 let bus = null;
 let noise = null;
+const MUTE_KEY = "deskbreak.sound.muted";
+let muted = false;
+try {
+  muted = localStorage.getItem(MUTE_KEY) === "true";
+} catch {
+  // Storage may be blocked in private browsing.
+}
 
 function wake() {
-  if (context && context.state !== "running") context.resume().catch(() => {});
+  if (context && !document.hidden && context.state !== "running") context.resume().catch(() => {});
+}
+
+export function isSoundMuted() {
+  return muted;
+}
+
+export function setSoundMuted(value) {
+  muted = Boolean(value);
+  if (bus) bus.gain.value = muted ? 0 : 0.9;
+  try {
+    localStorage.setItem(MUTE_KEY, String(muted));
+  } catch {
+    // The setting still works for this visit.
+  }
 }
 
 // Call from a click or key handler. Returns false when the browser has no Web Audio.
@@ -19,11 +40,14 @@ export function enableSound() {
       return false;
     }
     bus = context.createGain();
-    bus.gain.value = 0.9;
+    bus.gain.value = muted ? 0 : 0.9;
     bus.connect(context.destination);
     for (const type of ["pointerdown", "keydown"]) addEventListener(type, wake, { capture: true, passive: true });
     document.addEventListener("visibilitychange", () => {
-      if (!document.hidden) wake();
+      if (document.hidden) context.suspend().then(() => {
+        if (!document.hidden) wake();
+      }).catch(() => {});
+      else wake();
     });
   }
   wake();

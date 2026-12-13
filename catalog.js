@@ -26,6 +26,18 @@ const published = [
       "en": "Thirty seconds, one pick. The deeper you dig, the richer the gold.",
       "zh": "30 秒，一把镐。挖得越深，金子越值钱。"
     }
+  },
+  {
+    "slug": "interrupt",
+    "released": "2026-12-13",
+    "name": {
+      "en": "Cut the Boss Off",
+      "zh": "别让他说完"
+    },
+    "pitch": {
+      "en": "Tap a row once to cut in. Wait longer to score more.",
+      "zh": "点一下整行打断老板，越晚拍分越高。"
+    }
   }
 ];
 

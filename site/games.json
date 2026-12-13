@@ -24,7 +24,7 @@
     },
     "description": {
       "en": "Fill It to the Brim is a free pour game: hold to pour, let go to stop, and fill the glass as close to the brim as you can without spilling. One pour per round.",
-      "zh": "《倒满》是一款免费的倒水小游戏：按住倒水，松手就停，把杯子倒到离杯口尽可能近又不溢出。每局只能倒一次。"
+      "zh": "《倒满》是一款免费的倒水游戏：按住倒水，松手就停，把杯子倒到离杯口尽可能近又不溢出。每局只能倒一次。"
     },
     "h1": {
       "en": "Fill It to the Brim: the One-Pour Pour Game",
@@ -61,6 +61,38 @@
     "h1": {
       "en": "Dig for Gold: a 30-Second Digging Game",
       "zh": "挖金矿：30 秒的挖矿游戏"
+    }
+  },
+  {
+    "slug": "interrupt",
+    "released": "2026-12-13",
+    "category": {
+      "en": "Arcade",
+      "zh": "街机"
+    },
+    "name": {
+      "en": "Cut the Boss Off",
+      "zh": "别让他说完"
+    },
+    "pitch": {
+      "en": "Tap a row once to cut in. Wait longer to score more.",
+      "zh": "点一下整行打断老板，越晚拍分越高。"
+    },
+    "keyword": {
+      "en": "timing game",
+      "zh": "时机游戏"
+    },
+    "title": {
+      "en": "Timing Game – Cut the Boss Off in 45 Seconds",
+      "zh": "时机游戏：别让他说完，45 秒打断老板"
+    },
+    "description": {
+      "en": "Cut the Boss Off is a free timing game. Tap a row to stop a zombie boss mid-sentence, hit the stripes for double points and try the daily round in 45 seconds.",
+      "zh": "《别让他说完》是一款免费的时机游戏。点一下整行，打断僵尸老板的半句话。越晚拍分越高，末段条纹区双倍。普通局或每日同局，45 秒见分晓。"
+    },
+    "h1": {
+      "en": "Cut the Boss Off, a 45-Second Timing Game",
+      "zh": "别让他说完：打断僵尸老板的时机游戏"
     }
   }
 ]

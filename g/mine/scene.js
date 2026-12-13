@@ -27,6 +27,7 @@ const GOLD = 0xffc928;
 const FIND_GLOW = { nugget: [GOLD, 0.9], lode: [GOLD, 1.9], diamond: [0x7ff2ff, 1.7], fossil: [0xfff2cf, 1.3] };
 
 const ease = (from, to, amount) => from + (to - from) * amount;
+const damping = (rate, elapsed) => 1 - Math.exp(-rate * Math.max(0, elapsed));
 const clamp01 = (value) => Math.min(1, Math.max(0, value));
 // The same number between 0 and 1 for the same row and slot, so a row looks the same each time it is shown.
 const chance = (row, slot) => {
@@ -202,6 +203,26 @@ export function createMineScene(stage) {
   }
   const rows = Array.from({ length: ROWS }, makeRow);
 
+  // Mark the block itself so the corners follow camera motion and delayed blasts.
+  const corners = paint(128, 128, (pen) => {
+    pen.translate(64, 64);
+    for (let i = 0; i < 4; i += 1) {
+      pen.beginPath();
+      pen.moveTo(-36, -56);
+      pen.lineTo(-56, -56);
+      pen.lineTo(-56, -36);
+      pen.lineWidth = 9;
+      pen.strokeStyle = "#4a2c00";
+      pen.stroke();
+      pen.lineWidth = 5;
+      pen.strokeStyle = "#fff6d9";
+      pen.stroke();
+      pen.rotate(Math.PI / 2);
+    }
+  });
+  const target = part(new THREE.PlaneGeometry(0.98, 0.98), lit(0xffffff, { map: corners, transparent: true }));
+  scene.add(target);
+
   function dress(slot, row, kind) {
     slot.row = row;
     slot.kind = kind;
@@ -217,6 +238,7 @@ export function createMineScene(stage) {
     slot.wallLook.emissive.set(ground.glow).multiplyScalar(0.4);
     slot.backLook.color.set(ground.block).multiplyScalar(0.16);
     slot.oreLook.color.set(ground.ore);
+    slot.dim = false;
     slot.oreLook.emissive.set(ground.ore).multiplyScalar(0.55);
 
     const gold = kind === "lode" ? 6 : kind === "nugget" ? 3 : 0;
@@ -350,12 +372,14 @@ export function createMineScene(stage) {
           bit.spin = (Math.random() - 0.5) * 20;
           bit.pull = pull;
           bit.home = home;
+          bit.side = bit.go.x < 0 ? -1 : 1;
           mesh.setColorAt(next, tint.set(color).multiplyScalar(0.75 + Math.random() * 0.4));
           next = (next + 1) % count;
         }
         mesh.instanceColor.needsUpdate = true;
       },
-      step(elapsed, homeAt) {
+      step(elapsed, digging, homeAt) {
+        const quiet = reducedMotion.matches;
         bits.forEach((bit, i) => {
           if (bit.life > 0) {
             bit.life -= elapsed;
@@ -366,11 +390,14 @@ export function createMineScene(stage) {
               bit.go.lerp(way.normalize().multiplyScalar(16), Math.min(1, elapsed * 9));
             } else bit.go.y -= GRAVITY * bit.pull * elapsed;
             bit.at.addScaledVector(bit.go, elapsed);
+            // Keep the burst low and to the sides. Leave the result celebration intact.
+            if (digging && (bit.at.y + shownDepth > 0.35 || bit.age > 0.34 || quiet)) bit.life = 0;
           }
           const size = bit.life > 0 ? bit.size * Math.min(1, bit.life * 5) : 0;
           pose.position.copy(bit.at);
+          if (digging && size) pose.position.x = bit.side * (0.57 + 0.7 * Math.abs(bit.at.x));
           pose.rotation.set(bit.spin * bit.life, bit.spin * bit.life * 0.7, 0);
-          pose.scale.setScalar(size);
+          pose.scale.setScalar(digging ? size * 0.68 : size);
           pose.updateMatrix();
           mesh.setMatrixAt(i, pose.matrix);
         });
@@ -394,6 +421,7 @@ export function createMineScene(stage) {
   });
   let nextFlare = 0;
   function flare(map, x, y, z, color, from, to, life, { turn = 0, strength = 1 } = {}) {
+    if (reducedMotion.matches) return;
     const one = flares[nextFlare];
     nextFlare = (nextFlare + 1) % flares.length;
     Object.assign(one, { since: now, life, from, to, turn, strength });
@@ -402,16 +430,18 @@ export function createMineScene(stage) {
     one.sprite.position.set(x, y, z);
     one.sprite.visible = true;
   }
-  function stepFlares() {
+  function stepFlares(digging) {
     for (const one of flares) {
       if (!one.sprite.visible) continue;
       const t = (now - one.since) / one.life;
-      if (t >= 1) {
+      if (t >= 1 || reducedMotion.matches) {
         one.sprite.visible = false;
         continue;
       }
-      one.sprite.scale.setScalar(ease(one.from, one.to, 1 - (1 - t) ** 2));
-      one.sprite.material.opacity = one.strength * (1 - t * t);
+      // Fade old strikes before the descending camera carries them across the face and HUD.
+      const light = digging ? 0.5 * clamp01((0.55 - one.sprite.position.y - shownDepth) * 2) : 1;
+      one.sprite.scale.setScalar(ease(one.from, one.to * (digging ? 0.65 : 1), 1 - (1 - t) ** 2));
+      one.sprite.material.opacity = light * one.strength * (1 - t * t);
       one.sprite.material.rotation = one.turn * t;
     }
   }
@@ -430,10 +460,10 @@ export function createMineScene(stage) {
     prize.visible = false;
     scene.add(prize);
   }
-  let prize = null; // { mesh, since, from, color }
+  let prize = null; // { mesh, since, color }
 
   /* ---- camera ---- */
-  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0.25 : 1; // how much the camera shakes
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   let distance = 8.8;
   stage.onResize((cam) => {
     const width = cam.aspect > 0.8 ? 4.4 : 3.4; // scene units across the screen at the front of the shaft
@@ -453,6 +483,7 @@ export function createMineScene(stage) {
   let jolt = 0;
   let shake = 0;
   let punch = 0;
+  let shakeTime = 0;
   let rise = 0;
   let heat = 0;
   let heatSeen = 0;
@@ -486,7 +517,7 @@ export function createMineScene(stage) {
     }
     if (prizes[kind]) {
       if (prize) prize.mesh.visible = false;
-      prize = { mesh: prizes[kind], since: now, from: y - 0.1, color: glow[0] };
+      prize = { mesh: prizes[kind], since: now, color: glow[0] };
       flare(picture.ring, 0, y, 0.6, glow[0], 0.3, 3.4, 0.5);
       sparks.toss(14, 0, y, 0.6, glow[0], 2.4);
       punch = Math.max(punch, 0.8);
@@ -568,27 +599,35 @@ export function createMineScene(stage) {
       prizeRays.visible = false;
       fuses = [];
       seenDepth = minerDepth = shownDepth = 0;
-      shake = jolt = punch = freeze = heat = heatSeen = 0;
+      shake = jolt = punch = freeze = heat = heatSeen = shakeTime = 0;
       cheerUntil = 0;
       swingAt = hopAt = -9;
     },
-    // picture: { depth, wear, pick, kindAt(row), over, best }
+    // picture: { depth, wear, pick, kindAt(row), digging, over, best }
     show(view, frameTime) {
+      const calm = reducedMotion.matches ? 0 : 1;
       const elapsed = freeze > 0 ? 0 : frameTime;
       freeze = Math.max(0, freeze - frameTime);
       now += elapsed;
+      shakeTime += frameTime;
 
       while (fuses.length && fuses[0].at <= now) explode(fuses.shift());
       const depth = fuses.length ? Math.min(view.depth, fuses[0].row) : view.depth;
       shownDepth = depth;
-      seenDepth = ease(seenDepth, depth, Math.min(1, elapsed * 9));
-      minerDepth = ease(minerDepth, depth, Math.min(1, elapsed * 20));
+      seenDepth = ease(seenDepth, depth, damping(9, elapsed));
+      minerDepth = ease(minerDepth, depth, damping(20, elapsed));
       if (Math.abs(seenDepth - depth) < 0.002) seenDepth = depth;
 
-      const first = Math.floor(seenDepth) - ROWS_ABOVE;
+      // Keep the marked block above the banner even during a chain of blasts.
+      const focusDepth = Math.max(seenDepth, depth - 0.38);
+      minerDepth = Math.max(minerDepth, focusDepth);
+      const first = Math.floor(focusDepth) - ROWS_ABOVE;
+      // Draw the shaft ahead of a slow frame without rolling any extra finds.
+      // The current block is already known from wear(). Deeper rows fill in as usual.
+      const knownThrough = Math.max(depth, Math.floor(seenDepth) - ROWS_ABOVE + ROWS - 1);
       for (let row = first; row < first + ROWS; row += 1) {
         const slot = rows[((row % ROWS) + ROWS) % ROWS];
-        const kind = row >= 0 ? view.kindAt(row) : null;
+        const kind = row < 0 ? null : row <= knownThrough ? view.kindAt(row) : "plain";
         if (slot.row !== row || slot.kind !== kind) dress(slot, row, kind);
         if (row < 0) continue;
         slot.block.visible = row >= depth;
@@ -596,10 +635,22 @@ export function createMineScene(stage) {
         slot.cracks.forEach((crack, i) => {
           crack.visible = wear > (i + 1) / 5;
         });
-        slot.block.position.x = row === depth ? Math.sin(now * 90) * 0.035 * jolt : 0;
-        if (slot.halo.visible) slot.halo.scale.setScalar(FIND_GLOW[kind][1] * (1 + 0.14 * Math.sin(now * 5 + row)));
-        slot.oreLook.emissiveIntensity = 0.75 + 0.45 * Math.sin(now * 2.6 + row * 1.7);
+        slot.block.position.x = row === depth ? Math.sin(now * 90) * 0.035 * jolt * calm : 0;
+        if (row === depth) target.position.set(slot.block.position.x, -row - 0.5, 0.51);
+        if (slot.halo.visible) {
+          const near = row === depth || kind === "diamond" || kind === "fossil";
+          slot.halo.material.opacity = near ? 0.65 : 0.32;
+          slot.halo.scale.setScalar(FIND_GLOW[kind][1] * (near ? 0.86 : 0.68) * (1 + calm * 0.08 * Math.sin(now * 5 + row)));
+        }
+        const above = focusDepth - row > 1.2;
+        if (slot.dim !== above) {
+          slot.dim = above;
+          slot.oreLook.color.set(GROUND[layerAt(row)].ore).multiplyScalar(above ? 0.25 : 1);
+        }
+        if (row > 0 && row % SIGN_EVERY === 0) slot.sign.visible = Math.abs(focusDepth - row) < 1;
+        slot.oreLook.emissiveIntensity = above ? 0.08 : 0.75 + 0.45 * Math.sin(now * 2.6 + row * 1.7);
       }
+      target.visible = view.digging;
       bestLine.visible = view.best > 0;
       bestLine.position.y = -view.best;
       for (const star of bestStars) star.material.rotation = now * 1.5;
@@ -607,7 +658,7 @@ export function createMineScene(stage) {
       // Daylight above, lamplight below.
       const day = clamp01(1 - seenDepth / DARK_BY);
       const layer = layerAt(Math.floor(seenDepth));
-      airNow.lerp(air.set(GROUND[layer].air), Math.min(1, elapsed * 3));
+      airNow.lerp(air.set(GROUND[layer].air), damping(3, elapsed));
       sky.color.copy(airNow);
       sky.intensity = 0.3 + 0.5 * day;
       sun.intensity = 0.1 + 0.75 * day;
@@ -631,13 +682,13 @@ export function createMineScene(stage) {
       streak.scale.setScalar(1 + 0.08 * view.pick);
       streakLook.color.set(view.pick ? PICK_HEADS[level] : 0xffe2b8);
       streakLook.opacity = clamp01(1 - sinceSwing / 0.17) * Math.min(0.85, 0.3 + 0.1 * view.pick);
-      const hop = clamp01((now - hopAt) / 0.34);
+      const hop = calm ? clamp01((now - hopAt) / 0.34) : 1;
       miner.position.y = -minerDepth + Math.sin(hop * Math.PI) * 0.3;
       miner.rotation.y = 0.7 + (hop < 1 ? hop * Math.PI * 2 : 0);
       miner.scale.set(MINER_SIZE, MINER_SIZE * (1 - 0.08 * jolt), MINER_SIZE);
       jolt = Math.max(0, jolt - elapsed * 9);
 
-      heatSeen = ease(heatSeen, heat, Math.min(1, elapsed * 6));
+      heatSeen = ease(heatSeen, heat, damping(6, elapsed));
       aura.visible = heatSeen > 0.05;
       aura.position.set(0, -minerDepth + 0.35, 0.3);
       aura.material.color.set(HEAT[Math.max(1, heat)]);
@@ -662,38 +713,40 @@ export function createMineScene(stage) {
 
       // Gold flies up to the count at the top of the screen.
       goldHome.set(0, camera.position.y + 1.6, 2.5);
-      rubble.step(elapsed);
-      goldBits.step(elapsed, goldHome);
-      sparks.step(elapsed);
-      stepFlares();
+      rubble.step(elapsed, view.digging);
+      goldBits.step(elapsed, view.digging, goldHome);
+      sparks.step(elapsed, view.digging);
+      stepFlares(view.digging);
       if (prize) {
         const t = (now - prize.since) / 1.2;
         prize.mesh.visible = prizeRays.visible = t < 1;
         if (t < 1) {
-          const up = 1 - (1 - t) ** 3;
+          // Show the prize on the right wall, clear of the current block and gold count.
+          const y = -focusDepth - 0.35 - calm * 0.4 * (1 - t) ** 3;
           const size = Math.min(1, t * 8) * (t > 0.8 ? (1 - t) * 5 : 1);
-          prize.mesh.position.set(0, prize.from + 0.4 + 1.6 * up, 0.8);
-          prize.mesh.rotation.y = t * 10;
+          prize.mesh.position.set(1, y, 0.8);
+          prize.mesh.rotation.y = t * 10 * calm;
           prize.mesh.scale.setScalar(size);
-          prizeRays.position.set(0, prize.from + 0.4 + 1.6 * up, 0.6);
+          prizeRays.position.set(1, y, 0.6);
           prizeRays.material.color.set(prize.color);
-          prizeRays.material.rotation = t * 3;
+          prizeRays.material.rotation = t * 3 * calm;
           prizeRays.material.opacity = 0.85 * size;
-          prizeRays.scale.setScalar(2.6 * size);
+          prizeRays.scale.setScalar(1.2 * size);
         } else prize = null;
       }
 
       // The miner sits in the upper part of the screen so the blocks to come are in view.
       // When the round is over he moves down, clear of the result.
-      rise = ease(rise, view.over ? 1 : 0, Math.min(1, elapsed * 4));
-      shake *= Math.exp(-elapsed * 12);
-      punch *= Math.exp(-elapsed * 10);
-      const shakeX = Math.sin(now * 71) * shake * calm;
-      const shakeY = Math.cos(now * 83) * shake * calm;
-      const aim = -seenDepth - 0.1 + 0.9 * rise;
-      camera.position.set(shakeX, aim + 1.4 + shakeY, distance - 0.45 * punch);
+      rise = ease(rise, view.over ? 1 : 0, damping(4, elapsed));
+      if (view.digging) shake = Math.min(shake, 0.12);
+      shake *= Math.exp(-frameTime * 12);
+      punch *= Math.exp(-frameTime * 10);
+      const shakeX = Math.sin(shakeTime * 71) * shake * calm;
+      const shakeY = Math.cos(shakeTime * 83) * shake * calm;
+      const aim = -focusDepth - 0.1 + 0.9 * rise;
+      camera.position.set(shakeX, aim + 1.4 + shakeY, distance - 0.45 * punch * calm);
       camera.lookAt(lookAt.set(shakeX, aim + shakeY, 0));
-      camera.rotation.z += Math.sin(now * 57) * shake * calm * 0.12; // a shake that also twists reads as a blow
+      camera.rotation.z += Math.sin(shakeTime * 57) * shake * calm * 0.12; // a shake that also twists reads as a blow
       stage.render(frameTime);
     },
     // For checks: what the picture is showing.
