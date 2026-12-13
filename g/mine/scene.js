@@ -27,6 +27,7 @@ const GOLD = 0xffc928;
 const FIND_GLOW = { nugget: [GOLD, 0.9], lode: [GOLD, 1.9], diamond: [0x7ff2ff, 1.7], fossil: [0xfff2cf, 1.3] };
 
 const ease = (from, to, amount) => from + (to - from) * amount;
+const damping = (rate, elapsed) => 1 - Math.exp(-rate * Math.max(0, elapsed));
 const clamp01 = (value) => Math.min(1, Math.max(0, value));
 // The same number between 0 and 1 for the same row and slot, so a row looks the same each time it is shown.
 const chance = (row, slot) => {
@@ -433,7 +434,7 @@ export function createMineScene(stage) {
   let prize = null; // { mesh, since, from, color }
 
   /* ---- camera ---- */
-  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0.25 : 1; // how much the camera shakes
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1;
   let distance = 8.8;
   stage.onResize((cam) => {
     const width = cam.aspect > 0.8 ? 4.4 : 3.4; // scene units across the screen at the front of the shaft
@@ -453,6 +454,7 @@ export function createMineScene(stage) {
   let jolt = 0;
   let shake = 0;
   let punch = 0;
+  let shakeTime = 0;
   let rise = 0;
   let heat = 0;
   let heatSeen = 0;
@@ -568,7 +570,7 @@ export function createMineScene(stage) {
       prizeRays.visible = false;
       fuses = [];
       seenDepth = minerDepth = shownDepth = 0;
-      shake = jolt = punch = freeze = heat = heatSeen = 0;
+      shake = jolt = punch = freeze = heat = heatSeen = shakeTime = 0;
       cheerUntil = 0;
       swingAt = hopAt = -9;
     },
@@ -577,12 +579,13 @@ export function createMineScene(stage) {
       const elapsed = freeze > 0 ? 0 : frameTime;
       freeze = Math.max(0, freeze - frameTime);
       now += elapsed;
+      shakeTime += frameTime;
 
       while (fuses.length && fuses[0].at <= now) explode(fuses.shift());
       const depth = fuses.length ? Math.min(view.depth, fuses[0].row) : view.depth;
       shownDepth = depth;
-      seenDepth = ease(seenDepth, depth, Math.min(1, elapsed * 9));
-      minerDepth = ease(minerDepth, depth, Math.min(1, elapsed * 20));
+      seenDepth = ease(seenDepth, depth, damping(9, elapsed));
+      minerDepth = ease(minerDepth, depth, damping(20, elapsed));
       if (Math.abs(seenDepth - depth) < 0.002) seenDepth = depth;
 
       const first = Math.floor(seenDepth) - ROWS_ABOVE;
@@ -607,7 +610,7 @@ export function createMineScene(stage) {
       // Daylight above, lamplight below.
       const day = clamp01(1 - seenDepth / DARK_BY);
       const layer = layerAt(Math.floor(seenDepth));
-      airNow.lerp(air.set(GROUND[layer].air), Math.min(1, elapsed * 3));
+      airNow.lerp(air.set(GROUND[layer].air), damping(3, elapsed));
       sky.color.copy(airNow);
       sky.intensity = 0.3 + 0.5 * day;
       sun.intensity = 0.1 + 0.75 * day;
@@ -637,7 +640,7 @@ export function createMineScene(stage) {
       miner.scale.set(MINER_SIZE, MINER_SIZE * (1 - 0.08 * jolt), MINER_SIZE);
       jolt = Math.max(0, jolt - elapsed * 9);
 
-      heatSeen = ease(heatSeen, heat, Math.min(1, elapsed * 6));
+      heatSeen = ease(heatSeen, heat, damping(6, elapsed));
       aura.visible = heatSeen > 0.05;
       aura.position.set(0, -minerDepth + 0.35, 0.3);
       aura.material.color.set(HEAT[Math.max(1, heat)]);
@@ -685,15 +688,15 @@ export function createMineScene(stage) {
 
       // The miner sits in the upper part of the screen so the blocks to come are in view.
       // When the round is over he moves down, clear of the result.
-      rise = ease(rise, view.over ? 1 : 0, Math.min(1, elapsed * 4));
-      shake *= Math.exp(-elapsed * 12);
-      punch *= Math.exp(-elapsed * 10);
-      const shakeX = Math.sin(now * 71) * shake * calm;
-      const shakeY = Math.cos(now * 83) * shake * calm;
+      rise = ease(rise, view.over ? 1 : 0, damping(4, elapsed));
+      shake *= Math.exp(-frameTime * 12);
+      punch *= Math.exp(-frameTime * 10);
+      const shakeX = Math.sin(shakeTime * 71) * shake * calm;
+      const shakeY = Math.cos(shakeTime * 83) * shake * calm;
       const aim = -seenDepth - 0.1 + 0.9 * rise;
-      camera.position.set(shakeX, aim + 1.4 + shakeY, distance - 0.45 * punch);
+      camera.position.set(shakeX, aim + 1.4 + shakeY, distance - 0.45 * punch * calm);
       camera.lookAt(lookAt.set(shakeX, aim + shakeY, 0));
-      camera.rotation.z += Math.sin(now * 57) * shake * calm * 0.12; // a shake that also twists reads as a blow
+      camera.rotation.z += Math.sin(shakeTime * 57) * shake * calm * 0.12; // a shake that also twists reads as a blow
       stage.render(frameTime);
     },
     // For checks: what the picture is showing.

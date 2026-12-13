@@ -1,0 +1,500 @@
+.game {
+  --bowling-cream: #fcf1df;
+  --bowling-ink: #3b241b;
+  --bowling-muted: #684836;
+  --bowling-clay: #8c3623;
+  --bowling-line: #dac09f;
+  background: #b0977c;
+  color: var(--bowling-ink);
+}
+
+.game__title,
+.game__result {
+  background: linear-gradient(#fbefdc 0%, rgb(251 239 220 / 0.97) 14%, rgb(251 239 220 / 0.82) 27%, transparent 45%);
+  color: var(--bowling-ink);
+}
+
+.game__title {
+  background: linear-gradient(0deg, #3b241b 0%, rgb(59 36 27 / 0.68) 13%, transparent 26%),
+    linear-gradient(#fbefdc 0%, rgb(251 239 220 / 0.97) 16%, rgb(251 239 220 / 0.84) 29%, transparent 47%);
+}
+
+.game__number {
+  color: var(--bowling-clay);
+  opacity: 1;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+}
+
+.game__name {
+  font-family: Georgia, ui-serif, serif;
+  font-size: 15cqw;
+  letter-spacing: -0.055em;
+  line-height: 1;
+}
+
+.game__pitch {
+  max-width: 32ch;
+  color: var(--bowling-muted);
+  font-weight: 600;
+}
+
+.game__play,
+.game__button--main {
+  border-color: var(--bowling-clay);
+  background: var(--bowling-clay);
+  color: #fff9ed;
+}
+
+.game__play {
+  box-shadow: 0 1cqw 0 #582317;
+}
+
+.game__view:focus-visible,
+.bowling-help:focus-visible {
+  outline: 2px solid #743021;
+  outline-offset: -3px;
+}
+
+.game__card {
+  background: var(--bowling-cream);
+}
+
+.bowling-help {
+  position: absolute;
+  z-index: 4;
+  top: max(10px, env(safe-area-inset-top));
+  right: 64px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--bowling-cream);
+  color: var(--bowling-ink);
+  font: 700 13px/1 system-ui, sans-serif;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.bowling-help[aria-pressed="true"] {
+  border-color: #8c522f;
+  background: #f6dbaf;
+}
+
+.bowling-header {
+  position: absolute;
+  top: calc(max(10px, env(safe-area-inset-top)) + 50px);
+  inset-inline: 4cqw;
+  display: grid;
+  gap: 3px;
+}
+
+.bowling-board,
+.bowling-scoreboard {
+  box-sizing: border-box;
+  border-radius: 12px;
+  text-align: center;
+}
+
+.bowling-board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 7px 4px;
+  border: 1px solid var(--bowling-line);
+  background: var(--bowling-cream);
+  box-shadow: 0 2px 8px #47261922;
+}
+
+.bowling-stat + .bowling-stat {
+  border-inline-start: 1px solid var(--bowling-line);
+}
+
+.bowling-label,
+.bowling-step,
+.bowling-meter-label {
+  color: var(--bowling-muted);
+  font-size: clamp(10px, 2.65cqw, 13px);
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.bowling-label {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.bowling-stat strong {
+  display: block;
+  font-size: clamp(17px, 5.25cqw, 26px);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.bowling-urgent {
+  color: #a22820;
+}
+
+.bowling-scoreboard {
+  display: grid;
+  gap: 3px;
+  padding: 7px 8px;
+  border: 1px solid #794b32;
+  background: #492f25;
+  color: #fff3dc;
+  box-shadow: 0 2px 0 #301c15, 0 4px 13px #341c2936;
+}
+
+.bowling-scoreboard--rolling {
+  visibility: hidden;
+}
+
+.bowling-frame {
+  color: #ffdea7;
+  font-size: clamp(13px, 3.7cqw, 19px);
+  font-weight: 850;
+  line-height: 1.1;
+}
+
+.bowling-tip {
+  font-size: clamp(11px, 2.95cqw, 15px);
+  line-height: 1.2;
+}
+
+.bowling-scoreboard.bowling-strike {
+  border-color: #925228;
+  background: #f8d493;
+  color: #442419;
+}
+
+.bowling-strike .bowling-frame {
+  color: #6b2818;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.bowling-score-pop {
+  animation: bowling-bump 0.36s 0.19s both ease-out;
+}
+
+.bowling-tally {
+  position: absolute;
+  z-index: 1;
+  top: var(--tally-y);
+  left: var(--tally-x);
+  border: 1px solid #ffd798;
+  border-radius: 999px;
+  padding: 4px 13px 5px;
+  background: #592d20;
+  color: #ffdf9e;
+  box-shadow: 0 2px 5px #301d1a7a;
+  font-size: clamp(24px, 8cqw, 42px);
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  transform: translate(-50%, -108%);
+  animation: bowling-tally-rise 0.72s both paused;
+}
+
+.bowling-tally--gutter {
+  border-color: #e7c6a1;
+  background: #432e29;
+  color: #fff0d7;
+  font-size: clamp(22px, 7cqw, 34px);
+}
+
+.bowling-tally.bowling-tally--strike {
+  inset: var(--strike-y) auto auto 83%;
+}
+
+.bowling-celebrating .bowling-scoreboard {
+  visibility: hidden;
+}
+
+.bowling-celebrating {
+  --strike-y: 30.5%;
+}
+
+.bowling-celebration {
+  position: absolute;
+  top: var(--strike-y);
+  left: 39%;
+  padding: 0.09em 0.27em 0.15em;
+  border: 2px solid #fff0c3;
+  border-radius: 0.22em;
+  background: #672c20;
+  color: #ffd66f;
+  box-shadow: 0 0.065em 0 #3b241b, 0 0.12em 0.3em #321b1e6e;
+  font: 900 clamp(26px, 13cqw, 66px)/1 Georgia, ui-serif, serif;
+  letter-spacing: -0.065em;
+  text-shadow: 0 2px 0 #3f2219;
+  white-space: nowrap;
+  transform: translate(-50%, -100%);
+  animation: bowling-celebrate 0.95s both paused;
+}
+
+.bowling-celebration:lang(zh) {
+  font-family: system-ui, sans-serif;
+  letter-spacing: 0;
+}
+
+@keyframes bowling-bump {
+  0%, 100% { transform: scale(1); }
+  35% { transform: scale(1.19); }
+  65% { transform: scale(0.97); }
+}
+
+@keyframes bowling-tally-rise {
+  0% { opacity: 0.85; transform: translate(-50%, -108%) scale(0.88); }
+  23% { opacity: 1; transform: translate(-50%, -121%) scale(1.08); }
+  44% { transform: translate(-50%, -142%); }
+  74% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -187%); }
+}
+
+@keyframes bowling-celebrate {
+  0% { transform: translate(-50%, -100%) scale(0.78); }
+  22% { transform: translate(-50%, -100%) scale(1.10); }
+  40% { transform: translate(-50%, -100%) scale(0.96); }
+  55%, 84% { opacity: 1; transform: translate(-50%, -100%); }
+  100% { opacity: 0; transform: translate(-50%, -100%); }
+}
+
+.bowling-prompt {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  align-content: end;
+  justify-items: center;
+  gap: 5px;
+  padding-inline: 3cqw;
+  padding-bottom: max(4.5cqw, env(safe-area-inset-bottom));
+  text-align: center;
+}
+
+.bowling-status,
+.bowling-step,
+.bowling-keys {
+  border-radius: 999px;
+}
+
+.bowling-status {
+  margin: 0;
+  padding: 7px 13px;
+  background: var(--bowling-cream);
+  color: var(--bowling-ink);
+  font-size: clamp(12px, 3.6cqw, 17px);
+  font-weight: 800;
+  line-height: 1.2;
+  box-shadow: 0 2px 6px #47261955;
+}
+
+.bowling-closeup .bowling-status {
+  justify-self: var(--status-align, center);
+}
+
+@media (min-height: 501px) {
+  .bowling-closeup .bowling-prompt {
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+}
+
+.bowling-step,
+.bowling-keys {
+  padding: 4px 8px;
+  background: #3b241b;
+  color: #fae4bc;
+}
+
+.bowling-keys {
+  font-size: clamp(10px, 2.8cqw, 13px);
+  font-weight: 650;
+  line-height: 1.1;
+}
+
+.bowling-meter {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 8px;
+  width: min(54cqw, 270px);
+  padding: 8px 10px;
+  border: 1px solid var(--bowling-line);
+  border-radius: 999px;
+  background: var(--bowling-cream);
+  box-shadow: 0 2px 7px #47261966;
+}
+
+.bowling-track {
+  position: relative;
+  height: 10px;
+  border-radius: 999px;
+  background: #715448;
+  box-shadow: 0 0 0 1px #493329;
+}
+
+.bowling-zone,
+.bowling-needle {
+  position: absolute;
+  inset-block: 0;
+}
+
+.bowling-zone {
+  background: repeating-linear-gradient(135deg, #a9e195 0 3px, #4b883d 3px 5px);
+}
+
+.bowling-sweet .bowling-zone {
+  background: #bcf9a4;
+}
+
+.bowling-needle {
+  inset-block: -3px;
+  width: 4px;
+  border-radius: 2px;
+  background: #fffaf0;
+  box-shadow: 0 0 0 1px var(--bowling-ink);
+  transform: translateX(-50%);
+}
+
+.bowling-hand {
+  position: absolute;
+  width: clamp(23px, 8cqw, 40px);
+  transform: translate(-32%, -14%);
+  filter: drop-shadow(0 2px 1px #542d2a58);
+}
+
+.bowling-hand svg {
+  display: block;
+  width: 100%;
+}
+
+.bowling-hand--tap svg {
+  animation: bowling-tap 0.24s ease-out;
+}
+
+@keyframes bowling-tap {
+  0%, 65%, 100% { transform: translateY(0); }
+  32% { transform: translateY(-5px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bowling-hand svg,
+  .bowling-celebration,
+  .bowling-score-pop,
+  .bowling-tally {
+    animation: none;
+  }
+}
+
+.game.bowling-cover {
+  width: 600px;
+  height: 600px;
+}
+
+@container (max-width: 320px) {
+  .game__home {
+    box-sizing: border-box;
+    max-width: calc(100% - 120px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .game__title .lang-switch {
+    position: static;
+    align-self: flex-end;
+    margin-top: max(60px, calc(env(safe-area-inset-top) + 50px));
+  }
+
+  .game__number {
+    margin-top: 5cqw;
+  }
+
+  .bowling-board {
+    padding-block: 4px;
+  }
+
+  .bowling-scoreboard {
+    padding-block: 4px;
+  }
+
+  .bowling-keys {
+    display: none;
+  }
+
+  .bowling-meter {
+    padding-block: 5px;
+  }
+
+  .bowling-prompt {
+    gap: 3px;
+  }
+}
+
+@media (max-height: 500px) {
+  .bowling-closeup .bowling-scoreboard {
+    visibility: hidden;
+  }
+
+  .bowling-celebration {
+    font-size: clamp(30px, 12cqw, 50px);
+  }
+
+  .bowling-celebrating {
+    --strike-y: max(40%, 137px);
+  }
+
+  .bowling-prompt {
+    padding-bottom: max(6px, env(safe-area-inset-bottom));
+  }
+
+  .bowling-status {
+    padding-block: 5px;
+  }
+
+  .bowling-closeup .bowling-status {
+    padding-inline: 8px;
+  }
+}
+
+@media (max-height: 440px) {
+  .bowling-board {
+    padding-block: 2px;
+  }
+
+  .bowling-celebrating {
+    --strike-y: max(40%, 133px);
+  }
+
+  .bowling-celebration {
+    left: 37%;
+    font-size: clamp(22px, 9cqw, 40px);
+  }
+
+  .bowling-tally.bowling-tally--strike {
+    left: 80%;
+    padding-inline: 6px;
+    font-size: clamp(17px, 6cqw, 25px);
+  }
+}
+
+@media (max-height: 440px) and (prefers-reduced-motion: no-preference) {
+  .bowling-tally.bowling-tally--strike {
+    animation-name: bowling-tally-compact-rise;
+  }
+}
+
+@keyframes bowling-tally-compact-rise {
+  0% { transform: translate(-50%, -106%) scale(0.9); }
+  28% { transform: translate(-50%, -110%) scale(1.05); }
+  74% { opacity: 1; transform: translate(-50%, -117%); }
+  100% { opacity: 0; transform: translate(-50%, -120%); }
+}
+
+@media (max-height: 360px) {
+  .bowling-step {
+    display: none;
+  }
+}

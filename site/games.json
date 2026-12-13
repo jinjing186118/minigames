@@ -24,7 +24,7 @@
     },
     "description": {
       "en": "Fill It to the Brim is a free pour game: hold to pour, let go to stop, and fill the glass as close to the brim as you can without spilling. One pour per round.",
-      "zh": "《倒满》是一款免费的倒水小游戏：按住倒水，松手就停，把杯子倒到离杯口尽可能近又不溢出。每局只能倒一次。"
+      "zh": "《倒满》是一款免费的倒水游戏：按住倒水，松手就停，把杯子倒到离杯口尽可能近又不溢出。每局只能倒一次。"
     },
     "h1": {
       "en": "Fill It to the Brim: the One-Pour Pour Game",
@@ -61,6 +61,38 @@
     "h1": {
       "en": "Dig for Gold: a 30-Second Digging Game",
       "zh": "挖金矿：30 秒的挖矿游戏"
+    }
+  },
+  {
+    "slug": "bowling",
+    "released": "2026-12-06",
+    "category": {
+      "en": "Sports",
+      "zh": "体育"
+    },
+    "name": {
+      "en": "Bowling",
+      "zh": "保龄球"
+    },
+    "pitch": {
+      "en": "Up to ten balls in a minute. Pick your line, time your release, and knock down as many pins as you can.",
+      "zh": "60 秒内最多投 10 球。看准方向，掌握松手时机，尽量多击倒球瓶。"
+    },
+    "keyword": {
+      "en": "bowling game",
+      "zh": "保龄球游戏"
+    },
+    "title": {
+      "en": "Bowling Game Online – 10 Balls in 60 Seconds",
+      "zh": "保龄球游戏：60 秒挑战 10 球"
+    },
+    "description": {
+      "en": "Play a free 3D bowling game online with up to 10 balls in 60 seconds. Lock your aim, hold for power, and release at the sweet spot to knock down more pins.",
+      "zh": "在线免费玩这款 3D 保龄球游戏：60 秒内最多投 10 球。点按锁定方向，按住蓄力，在绿色区域松手，尽量多击倒球瓶。"
+    },
+    "h1": {
+      "en": "Bowling Game: How Many Pins in 60 Seconds?",
+      "zh": "保龄球游戏：60 秒能击倒多少瓶？"
     }
   }
 ]

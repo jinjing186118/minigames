@@ -22,6 +22,7 @@ python3 -m http.server 8741
 - List of games: http://localhost:8741/
 - First game: http://localhost:8741/g/fill/
 - Second game: http://localhost:8741/g/mine/
+- Third game: http://localhost:8741/g/bowling/
 
 Open it through a server; the pages use ES modules and do not work from `file://`.
 
