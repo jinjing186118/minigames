@@ -225,16 +225,15 @@ function listen() {
     if (event.repeat && (event.code === "Space" || event.key === "Enter")) event.preventDefault();
   });
 
-  // Keep Space and Enter from activating game controls while reading the article.
-  if ("IntersectionObserver" in window) {
-    const controls = new IntersectionObserver((entries) => {
-      for (const entry of entries) {
-        if (entry.target === document.activeElement && !entry.isIntersecting) entry.target.blur();
-      }
-    });
-    // The share link receives its href only when a round ends.
-    for (const control of page.root.querySelectorAll("button, a")) controls.observe(control);
+  // Touching the viewport edge counts as intersecting even with no pixels visible.
+  function releaseHiddenControl() {
+    const control = document.activeElement;
+    if (!page.root.contains(control) || !control.matches("button, a")) return;
+    const { top, bottom, left, right } = control.getBoundingClientRect();
+    if (bottom <= 0 || top >= innerHeight || right <= 0 || left >= innerWidth) control.blur();
   }
+  addEventListener("scroll", releaseHiddenControl, { passive: true });
+  addEventListener("resize", releaseHiddenControl);
 
   // Capture can outlive the pour if the glass spills before the player lets go.
   const captured = new Set();
@@ -275,7 +274,7 @@ function listen() {
     if (document.hidden) interrupt(null);
   });
 
-  const pourKey = (event) => event.code === "Space" || event.code === "Enter";
+  const pourKey = (event) => (event.code === "Space" && !event.shiftKey) || event.code === "Enter";
   const onControl = (event) => event.target instanceof Element && event.target.closest("a, button, input, textarea, select, [contenteditable]");
   addEventListener("keydown", (event) => {
     if (round.phase === "title" || !pourKey(event) || onControl(event) || !gameIsVisible(page.root)) return;

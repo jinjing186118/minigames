@@ -123,7 +123,7 @@ function listen() {
     }
   }, { passive: false });
 
-  const digKey = (event) => event.code === "Space" || event.code === "Enter";
+  const digKey = (event) => (event.code === "Space" && !event.shiftKey) || event.code === "Enter";
   const onControl = (event) => event.target instanceof Element && event.target.closest("a, button, input, textarea, select, [contenteditable]");
   addEventListener("keydown", (event) => {
     if (round.phase === "title" || !digKey(event) || onControl(event) || !gameIsVisible(page.root)) return;
