@@ -37,6 +37,11 @@ body.game-page {
   touch-action: none;
 }
 
+.game--finished .game__view,
+.game--finished .game__result {
+  touch-action: pan-y;
+}
+
 .game__view canvas {
   display: block;
   width: 100%;
@@ -49,6 +54,7 @@ body.game-page {
 
 .game--bare .game__hud,
 .game--bare .game__home,
+.game--bare .game__sound,
 .game--bare .game__title,
 .game--bare .game__result {
   display: none;
@@ -66,6 +72,23 @@ body.game-page {
   font-size: 14px;
   font-weight: 600;
   text-decoration: none;
+}
+
+.game__sound {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top));
+  right: 10px;
+  z-index: 4;
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 0.8);
+  color: var(--text);
+  font: inherit;
+  font-size: 20px;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 .game .lang-switch {
@@ -87,7 +110,7 @@ body.game-page {
 .game__title .lang-switch {
   position: absolute;
   top: max(10px, env(safe-area-inset-top));
-  right: 10px;
+  right: 64px;
 }
 
 .game__number {
@@ -127,13 +150,38 @@ body.game-page {
   cursor: pointer;
 }
 
+.game__details {
+  display: inline-block;
+  margin-top: 3cqw;
+  color: var(--text);
+  font-size: 3.8cqw;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.game__title > .game__details {
+  margin-bottom: 2cqw;
+  padding: 1cqw 2cqw;
+  border-radius: 2cqw;
+  background: rgb(246 239 227 / 0.92);
+}
+
+.game__play:focus-visible,
+.game__button:focus-visible,
+.game__sound:focus-visible,
+.game__details:focus-visible {
+  outline: 3px solid #151515;
+  outline-offset: 3px;
+}
+
 /* Result card */
 .game__result {
   z-index: 2;
   display: flex;
   flex-direction: column;
   align-items: center;
-  pointer-events: none;
+  pointer-events: auto;
   text-align: center;
 }
 
@@ -211,6 +259,12 @@ body.game-page {
   font-weight: 600;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .game__card {
+    animation: none;
+  }
+}
+
 .game__elsewhere {
   position: absolute;
   inset: 0;
@@ -219,4 +273,17 @@ body.game-page {
   color: var(--text);
   font-size: 24px;
   font-weight: 800;
+}
+
+.game__webgl-warning {
+  position: absolute;
+  inset: 35% 8% auto;
+  z-index: 1;
+  padding: 16px;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.9);
+  color: var(--text);
+  text-align: center;
+  font-weight: 700;
+  pointer-events: none;
 }

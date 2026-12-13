@@ -16,6 +16,9 @@ export function createClock() {
     get time() {
       return time;
     },
+    pause() {
+      frameStamp = null;
+    },
     // Called once per animation frame; returns the seconds that just passed.
     frame(stamp) {
       const elapsed =
@@ -40,9 +43,24 @@ export function createClock() {
   };
 }
 
-export function everyFrame(clock, draw) {
+export function everyFrame(clock, draw, host, onPause = () => {}) {
+  let visible = true;
+  let paused = false;
+  if (host && "IntersectionObserver" in window) {
+    new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+    }).observe(host);
+  }
   const tick = (stamp) => {
-    draw(clock.frame(stamp));
+    if (visible && !document.hidden) {
+      if (paused) clock.pause();
+      paused = false;
+      draw(clock.frame(stamp));
+    } else {
+      if (!paused) onPause();
+      paused = true;
+      clock.pause();
+    }
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
