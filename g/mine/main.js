@@ -84,6 +84,23 @@ function swing(event) {
 
 function listen() {
   const { view } = page;
+  const card = page.root.querySelector(".game__card");
+  const settling = () => card.classList.contains("game__card--settling");
+  // Keep keyboard focus out for exactly as long as the page blocks taps.
+  new MutationObserver(() => {
+    card.inert = settling();
+  }).observe(card, { attributes: true, attributeFilter: ["class"] });
+  // Inert alone does not stop a programmatic click.
+  card.addEventListener("click", (event) => {
+    if (!settling()) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
+  // A held key may still be repeating when focus moves onto the card.
+  card.addEventListener("keydown", (event) => {
+    if (event.repeat && (event.code === "Space" || event.key === "Enter")) event.preventDefault();
+  });
+
   // Keep partly visible controls usable, but release offscreen buttons and links.
   function releaseHiddenControl() {
     const control = document.activeElement;
@@ -98,6 +115,14 @@ function listen() {
     if (event.pointerType === "mouse" && event.button !== 0) return;
     swing(event);
   });
+  // A touch begun before the card unlocked can otherwise click a newly active button.
+  const result = page.root.querySelector(".game__result");
+  page.root.addEventListener("touchend", (event) => {
+    if (page.resultOpen && event.cancelable && (view.contains(event.target) || event.target === result)) {
+      event.preventDefault();
+    }
+  }, { passive: false });
+
   const digKey = (event) => event.code === "Space" || event.code === "Enter";
   const onControl = (event) => event.target instanceof Element && event.target.closest("a, button, input, textarea, select, [contenteditable]");
   addEventListener("keydown", (event) => {
@@ -105,7 +130,7 @@ function listen() {
     event.preventDefault();
     if (event.repeat) return;
     if (round.phase === "done") {
-      if (clock.time - round.doneAt > RESULT_KEY_DELAY) page.retry();
+      if (!settling() && clock.time - round.doneAt > RESULT_KEY_DELAY) page.retry();
     } else swing(event);
   });
 }

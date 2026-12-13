@@ -208,6 +208,23 @@ function letGo(event) {
 
 function listen() {
   const { view } = page;
+  const card = page.root.querySelector(".game__card");
+  const settling = () => card.classList.contains("game__card--settling");
+  // Keep keyboard focus out for exactly as long as the page blocks taps.
+  new MutationObserver(() => {
+    card.inert = settling();
+  }).observe(card, { attributes: true, attributeFilter: ["class"] });
+  // Inert alone does not stop a programmatic click.
+  card.addEventListener("click", (event) => {
+    if (!settling()) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
+  // A held key may still be repeating when focus moves onto the card.
+  card.addEventListener("keydown", (event) => {
+    if (event.repeat && (event.code === "Space" || event.key === "Enter")) event.preventDefault();
+  });
+
   // Keep Space and Enter from activating game controls while reading the article.
   if ("IntersectionObserver" in window) {
     const controls = new IntersectionObserver((entries) => {
@@ -265,7 +282,7 @@ function listen() {
     event.preventDefault();
     if (event.repeat) return;
     if (round.phase === "done") {
-      if (clock.time - round.doneAt > RESULT_KEY_DELAY) page.retry();
+      if (!settling() && clock.time - round.doneAt > RESULT_KEY_DELAY) page.retry();
     } else press(event);
   });
   addEventListener("keyup", (event) => {
