@@ -270,6 +270,11 @@ function stop(event) {
 
 function visible(element) {
   const rect = element.getBoundingClientRect();
+  // Keep partly visible controls usable. Game shortcuts still require the midpoint.
+  if (element.matches("button, a")) {
+    return Math.max(0, rect.top) < Math.min(innerHeight, rect.bottom)
+      && Math.max(0, rect.left) < Math.min(innerWidth, rect.right);
+  }
   const middle = rect.top + rect.height / 2;
   return middle > 0 && middle < innerHeight;
 }
