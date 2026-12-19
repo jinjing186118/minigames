@@ -5,11 +5,8 @@ let bus = null;
 let noise = null;
 const MUTE_KEY = "deskbreak.sound.muted";
 let muted = false;
-try {
-  muted = localStorage.getItem(MUTE_KEY) === "true";
-} catch {
-  // Storage may be blocked in private browsing.
-}
+let unsaved = false;
+syncSoundMuted();
 
 function wake() {
   if (context && !document.hidden && context.state !== "running") context.resume().catch(() => {});
@@ -19,13 +16,35 @@ export function isSoundMuted() {
   return muted;
 }
 
-export function setSoundMuted(value) {
-  muted = Boolean(value);
+function applyMute(value) {
+  muted = value;
   if (bus) bus.gain.value = muted ? 0 : 0.9;
+}
+
+// A restored page can receive queued events. Read the latest choice without
+// writing it back or starting audio. Keep an unsaved local choice on restore.
+export function syncSoundMuted(event) {
+  if (!event && unsaved) return false;
+  if (event && event.key !== MUTE_KEY && event.key !== null) return false;
+  try {
+    if (event && event.storageArea !== localStorage) return false;
+    const saved = localStorage.getItem(MUTE_KEY) === "true";
+    unsaved = false;
+    if (saved === muted) return false;
+    applyMute(saved);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function setSoundMuted(value) {
+  applyMute(Boolean(value));
   try {
     localStorage.setItem(MUTE_KEY, String(muted));
+    unsaved = false;
   } catch {
-    // The setting still works for this visit.
+    unsaved = true;
   }
 }
 

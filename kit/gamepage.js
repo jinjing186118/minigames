@@ -5,7 +5,7 @@ import { findGame } from "../catalog.js";
 import { say, langSwitch } from "./l10n.js";
 import { postLink, followLink } from "./share.js";
 import { record } from "./telemetry.js";
-import { enableSound, isSoundMuted, setSoundMuted } from "./sound.js";
+import { enableSound, isSoundMuted, setSoundMuted, syncSoundMuted } from "./sound.js";
 
 const SETTLE_MS = 500;
 
@@ -57,6 +57,14 @@ export function openGamePage(slug, { onPlay, onRetry }) {
     sound.setAttribute("aria-pressed", String(muted));
   }
   labelSound();
+  function refreshSound(event) {
+    // Games that replace this control handle their own preference updates.
+    if (sound.isConnected && syncSoundMuted(event)) labelSound();
+  }
+  addEventListener("storage", refreshSound);
+  addEventListener("pageshow", (event) => {
+    if (event.persisted) refreshSound();
+  });
   sound.addEventListener("click", () => {
     setSoundMuted(!isSoundMuted());
     if (!isSoundMuted()) enableSound();
