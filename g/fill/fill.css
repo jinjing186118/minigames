@@ -14,6 +14,22 @@
   opacity: 0.7;
 }
 
+/* Fit between the sound button and the resting spout. The jug passes
+   behind the hint as it returns after a round, so keep the backing opaque. */
+.game:not(.fill--daily) .hint {
+  width: fit-content;
+  margin: max(8dvh, 56px, env(safe-area-inset-top) + 46px) auto 0;
+  padding: 0.7cqw 3cqw;
+  border-radius: 2.5cqw;
+  background: var(--page);
+  line-height: 1.1;
+}
+
+.game:not(.fill--daily) .hint small {
+  margin-top: 0.8cqw;
+  opacity: 0.85;
+}
+
 .fill-flow {
   position: absolute;
   right: 57%;

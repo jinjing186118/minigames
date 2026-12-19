@@ -422,7 +422,8 @@ function createHud() {
       return;
     }
     const practice = deadline === Infinity;
-    const left = practice ? rules.ROUND_SECONDS : Math.max(0, Math.ceil(deadline - now));
+    const left = practice ? rules.ROUND_SECONDS
+      : Math.min(rules.ROUND_SECONDS, Math.max(0, Math.ceil(deadline - now)));
     const settling = phase === "impact";
     const rollNumber = settling ? results.length : results.length + 1;
     const count = lastShot?.pinIds.length ?? 0;
@@ -460,7 +461,7 @@ function createHud() {
     timer.classList.toggle("bowling-urgent", left <= 10);
     const gutter = lastShot?.gutter;
     const gutterText = say({ zh: "沟球", en: "Gutter" });
-    setText(frame, practice ? say({ zh: "第一球 · 练习", en: "Ball 1 · Practice" })
+    setText(frame, practice ? say({ zh: "第一球也计分", en: "Ball 1 counts" })
       : say({ zh: `第 ${rollNumber} 球 · 瞄准`, en: `Ball ${rollNumber} · Aim` }));
     setText(tip, lastShot ? rollTip(lastShot)
       : say({ zh: "出球后开始计时", en: "Timer starts on release" }));

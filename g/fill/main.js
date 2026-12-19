@@ -151,7 +151,7 @@ function installModes() {
       history.hidden = false;
     } else {
       once.textContent = say({ zh: "只能倒一次", en: "You only get one pour" });
-      hint.replaceChildren(say({ zh: "按住倒水，松手就停", en: "Hold to pour, release to stop" }), once);
+      hint.replaceChildren(say({ zh: "按住倒水，提前一点松手", en: "Hold to pour. Release early." }), once);
     }
   }
   return { prepare, feedback, hint, history, stats };
