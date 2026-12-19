@@ -72,7 +72,8 @@ def generated(site):
     """The note at the top of a written page. A single-game site names its own sources."""
     if "_source" not in site:
         return GENERATED
-    return f"<!-- Written by tools/build.py from {site['_source']}. Edit those files and run it again. -->"
+    source = site["_source"] or "site.json and content/"
+    return f"<!-- Written by tools/build.py from {source}. Edit those files and run it again. -->"
 
 
 def load():
@@ -438,7 +439,7 @@ def robots(site, hidden=()):
 def cname(site):
     """GitHub Pages reads the custom domain from a CNAME file at the root."""
     host = urlparse(site["origin"]).hostname or ""
-    return host + "\n" if host and not host.endswith("github.io") else None
+    return host if host and not host.endswith("github.io") else None
 
 
 def outputs():
@@ -453,8 +454,10 @@ def outputs():
     files["404.html"] = not_found_page(site)
     files["robots.txt"] = robots(site, hidden=("site", "sites", "tools", "docs", ".agents"))
     files["sitemap.xml"] = sitemap(site, games)
-    if cname(site):
-        files["CNAME"] = cname(site)
+    # Keep the main site's CNAME byte-for-byte identical to the deployed file.
+    host = cname(site)
+    if host:
+        files["CNAME"] = host
     return files
 
 
@@ -478,7 +481,11 @@ def english(value):
 
 def single_load(site_dir):
     site = json.loads((site_dir / "site.json").read_text())
-    site["_source"] = os.path.relpath(site_dir, ROOT) + "/"
+    origin = urlparse(site["origin"])
+    if origin.scheme != "https" or not origin.hostname or origin.username is not None or origin.query or origin.fragment:
+        fail("use an https:// site origin without credentials, query or fragment")
+    # A site can live outside this checkout. Do not publish its local path.
+    site["_source"] = f"sites/{site_dir.name}/" if site_dir.parent == ROOT / "sites" else ""
     site["name"], site["tagline"] = english(site["name"]), english(site["tagline"])
     site.setdefault("gamesPerSeason", 10)  # catalog.js reads it; a single-game site shows no season
     home = site["homeGame"]
@@ -487,15 +494,19 @@ def single_load(site_dir):
         label = "homeGame" if game is home else game.get("slug", "a game in games")
         if ("local" in game) == ("iframe" in game):
             fail(f'{label}: give either "local" (a folder in g/) or "iframe" (an https:// address)')
+        slug = game.get("local", game.get("slug", ""))
+        if not isinstance(slug, str) or not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", slug):
+            fail(f"{label}: use a single lowercase name for the game slug")
         if "local" in game:
             game.setdefault("slug", game["local"])
             if game["slug"] != game["local"]:
                 fail(f'{label}: the slug of a local game is its folder name, "{game["local"]}"')
             if not (ROOT / "g" / game["local"] / "main.js").exists():
                 fail(f'{label}: there is no game in g/{game["local"]}/')
-        elif not game["iframe"].startswith("https://"):
+        elif not game["iframe"].startswith("https://") or not urlparse(game["iframe"]).hostname:
             fail(f"{label}: the iframe address must start with https://")
-        if not re.fullmatch(r"\d+(\.\d+)?/\d+(\.\d+)?", game.get("aspect", "16/9")):
+        aspect = game.get("aspect", "16/9")
+        if not re.fullmatch(r"\d+(\.\d+)?/\d+(\.\d+)?", aspect) or any(float(n) == 0 for n in aspect.split("/")):
             fail(f'{label}: aspect is written like "16/9"')
         missing = [key for key in ("slug",) + GAME_TEXT if key not in game]
         if missing:
@@ -664,12 +675,14 @@ def single_sitemap(site, games):
     )
 
 
-def copies(src, dst, skip=()):
-    """{written path: source file} for every file under src, leaving out dotfiles and `skip`."""
+def copies(src, dst):
+    """Copy runtime assets only, excluding source pages, prototypes and local notes."""
     files = {}
     for path in sorted(src.rglob("*")):
         parts = path.relative_to(src).parts
-        if path.is_file() and path.name not in skip and not any(part.startswith(".") for part in parts):
+        if any(part.startswith(".") for part in parts):
+            continue
+        if path.is_file() and path.suffix in (".js", ".css", ".webp", ".LICENSE"):
             files[posixpath.join(dst, *parts)] = path
     return files
 
@@ -696,12 +709,13 @@ def single_outputs(site_dir):
     files["robots.txt"] = robots(site)
     files["sitemap.xml"] = single_sitemap(site, games)
     files[".nojekyll"] = ""
-    if cname(site):
-        files["CNAME"] = cname(site)
+    host = cname(site)
+    if host:
+        files["CNAME"] = host + "\n"
     # The game code and the shared kit, copied as they are; a local game's page is the one above.
     files.update(copies(ROOT / "kit", "kit"))
     for game in local:
-        files.update(copies(ROOT / "g" / game["local"], f"g/{game['local']}", skip=("index.html",)))
+        files.update(copies(ROOT / "g" / game["local"], f"g/{game['local']}"))
     for game in games:
         if "iframe" in game and game["cover"]:
             files[game["cover"]] = site_dir / "covers" / f"{game['slug']}.webp"
@@ -725,6 +739,51 @@ def seo_notes(games):
         print(f'  {where}: {words} words, "{keyword}" ×{text.lower().count(keyword)}' + "".join(f"; {note}" for note in notes))
 
 
+def check_deploy_dir(out, site_dir, files):
+    """Refuse mixed deployments before writing anything. Never remove a user's files."""
+    if out.is_symlink():
+        fail("use a separate output folder, not a symlink")
+    out = out.resolve()
+    if out == ROOT or out == site_dir or out in site_dir.parents or out in ROOT.parents:
+        fail("the output must be separate from the sources")
+    if ".git" in out.parts:
+        fail("keep generated files out of Git metadata")
+    if ROOT in out.parents and site_dir not in out.parents:
+        fail("--out must be outside this repository or inside the site folder")
+    if site_dir in out.parents:
+        top = out.relative_to(site_dir).parts[0]
+        if top.startswith(".") or top in ("content", "covers"):
+            fail("keep generated files out of site sources")
+    for source in files.values():
+        if isinstance(source, Path) and (not source.is_file() or source.resolve() != source):
+            fail(f"missing or linked source asset: {source.name}")
+    if not out.exists():
+        return
+    # An empty deployment repository may already have its Git metadata.
+    if not out.is_dir():
+        fail("use a folder for output")
+    existing = set()
+    for parent, folders, names in os.walk(out):
+        if Path(parent) == out:
+            folders[:] = [d for d in folders if d != ".git"]
+        for name in folders + names:
+            entry = Path(parent) / name
+            key = entry.relative_to(out).as_posix()
+            if entry.is_symlink() or (entry.is_file() and entry.stat().st_nlink > 1):
+                fail(f"linked path in output: {key}")
+            if entry.is_dir() and key in files:
+                fail(f"expected a file in output: {key}")
+            if not entry.is_dir() and key != ".git":
+                if key not in files or not entry.is_file():
+                    fail(f"unexpected file in output: {key}. Use a clean folder")
+                existing.add(key)
+    if existing:
+        canonical = re.search(r'<link rel="canonical" href="[^"]+">', files["index.html"]).group()
+        old_home = (out / "index.html").read_bytes() if "index.html" in existing else b""
+        if b"<!-- Written by tools/build.py from " not in old_home or canonical.encode() not in old_home:
+            fail("output belongs to a different site. Use a clean folder")
+
+
 def write(files, out, check):
     """Writes what changed (text or a source file to copy) and returns the paths that did."""
     stale = []
@@ -732,15 +791,14 @@ def write(files, out, check):
         target = out / path
         if isinstance(content, Path):
             content = content.read_bytes()
-        if target.exists() and (target.read_bytes() if isinstance(content, bytes) else target.read_text()) == content:
+        else:
+            content = content.encode("utf-8")
+        if target.exists() and target.read_bytes() == content:
             continue
         stale.append(path)
         if not check:
             target.parent.mkdir(parents=True, exist_ok=True)
-            if isinstance(content, bytes):
-                target.write_bytes(content)
-            else:
-                target.write_text(content)
+            target.write_bytes(content)
     return stale
 
 
@@ -760,10 +818,9 @@ def main():
         site_dir = site_dir.resolve()
         if not (site_dir / "site.json").exists():
             fail(f"there is no site.json in {args.site}")
-        out = Path(args.out).resolve() if args.out else site_dir / "out"
-        if (out == ROOT or ROOT in out.parents) and site_dir not in out.parents:
-            fail("--out must be outside this repository or inside the site folder")
+        out = Path(args.out) if args.out else site_dir / "out"
         games, files = single_outputs(site_dir)
+        check_deploy_dir(out, site_dir, files)
         command = f"python3 tools/build.py --site {args.site}" + (f" --out {args.out}" if args.out else "")
     else:
         files, out, command = outputs(), ROOT, "python3 tools/build.py"

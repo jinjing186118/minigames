@@ -42,3 +42,27 @@ export function judge(level) {
 export function gapToBrim(level) {
   return Math.round(Math.abs(BRIM - level) * 100) / 100;
 }
+
+// ISO calendar dates are UTC. A stride coprime to 45 visits each whole-mm
+// mark from 60 through 104 once per cycle, with at least 17 mm between days.
+const dayNumber = (date) => Date.parse(date) / 86400000;
+
+export function dailyTarget(date) {
+  return 60 + ((dayNumber(date) * 17) % 45 + 45) % 45;
+}
+
+export function dailyScore(level, target) {
+  if (overflows(level)) return { outcome: "flood", gap: null };
+  const gap = Math.round(Math.abs(level - target) * 100) / 100;
+  return { outcome: gap === 0 ? "exact" : level < target ? "below" : "above", gap };
+}
+
+// A completed spill counts as a visit but has no score.
+export function dailyRecord(previous, date, gap) {
+  if (previous?.date === date) {
+    const improved = gap !== null && (previous.best === null || gap < previous.best);
+    return improved ? { ...previous, best: gap } : previous;
+  }
+  const consecutive = previous && dayNumber(date) - dayNumber(previous.date) === 1;
+  return { date, best: gap, streak: consecutive ? previous.streak + 1 : 1 };
+}

@@ -147,8 +147,12 @@ Pick one. Both serve `out/` as it is, with `404.html`, `robots.txt`, `sitemap.xm
    read from `CNAME`.
 3. To update later: run the same build into `../deploy-<domain>`, commit and push there.
 
-`--out` must be outside this repository (or inside the site folder). The build only writes and
-overwrites files; it never deletes. Remove files of a game you took out by hand.
+Use the default `out/` or a dedicated deploy folder outside this repository. Start with an
+empty folder or a Git repository containing only its Git metadata. Rebuilding updates that
+same site. If a domain changes, or old files remain from a removed game, use a fresh folder.
+The builder checks for unexpected files and links before writing and never deletes them.
+Game slugs use lowercase letters, digits, hyphens and underscores. Keep game assets in
+`.js`, `.css` and `.webp` files. The shared kit also includes the vendor licence.
 
 ## 6. DNS
 

@@ -1,5 +1,5 @@
 // Dig for Gold: every tap is one swing of the pick. Thirty seconds from the first swing.
-import { openGamePage } from "../../kit/gamepage.js";
+import { openGamePage, gameIsVisible } from "../../kit/gamepage.js";
 import { createStage3D } from "../../kit/stage3d.js";
 import { createClock, everyFrame } from "../../kit/clock.js";
 import { say } from "../../kit/l10n.js";
@@ -14,8 +14,8 @@ const DEEPEST_KEY = "mine.deepest";
 const WHISTLE_SECONDS = 1.3; // between "time's up" and the result, so a last tap cannot hit a button
 const RESULT_KEY_DELAY = 0.6;
 const STREAK_GAP = 1.2;
-const MOST_POPS = 18;
-const COMBO_SHOWN_FROM = 5;
+const MOST_FINDS = 3; // Space below the banner at the shortest game aspect ratio.
+const HUD_HZ = 20; // enough to move the two countdowns without writing every frame
 const HEAT_COLORS = ["#ffd23c", "#ffd23c", "#ff9a2a", "#ff5a2a", "#ff4fa8"];
 const FLASH = { blast: "#fff3c4", diamond: "#9af5ff", fossil: "#fff2cf" };
 
@@ -41,6 +41,7 @@ const LAYER_NAMES = [
 const seed = Number(new URLSearchParams(location.search).get("seed"));
 let random = seed ? seeded(seed) : Math.random;
 const clock = createClock();
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const round = { number: 0, phase: "title", mine: rules.createMine(random), startAt: null, overAt: null, doneAt: null, record: false, deepest: 0 };
 let streak = 0;
 let lastGoldAt = -9;
@@ -51,11 +52,15 @@ const page = openGamePage(SLUG, { onPlay: beginRound, onRetry: beginRound });
 if (page) start();
 
 function beginRound() {
+  // A second key press can arrive before the browser blurs the hidden card.
+  const focused = document.activeElement;
+  if (page.root.contains(focused) && focused.closest("[hidden]")) focused.blur();
   Object.assign(round, {
     phase: "dig", mine: rules.createMine(random), startAt: null, overAt: null, doneAt: null, record: false, deepest: stored(DEEPEST_KEY),
   });
   round.number += 1;
   streak = 0;
+  lastTick = 0;
   scene?.reset();
   hud?.reset();
   record(round.number === 1 ? "play" : "replay", { game: SLUG, round: round.number });
@@ -79,18 +84,53 @@ function swing(event) {
 
 function listen() {
   const { view } = page;
+  const card = page.root.querySelector(".game__card");
+  const settling = () => card.classList.contains("game__card--settling");
+  // Keep keyboard focus out for exactly as long as the page blocks taps.
+  new MutationObserver(() => {
+    card.inert = settling();
+  }).observe(card, { attributes: true, attributeFilter: ["class"] });
+  // Inert alone does not stop a programmatic click.
+  card.addEventListener("click", (event) => {
+    if (!settling()) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
+  // A held key may still be repeating when focus moves onto the card.
+  card.addEventListener("keydown", (event) => {
+    if (event.repeat && (event.code === "Space" || event.key === "Enter")) event.preventDefault();
+  });
+
+  // Keep partly visible controls usable, but release offscreen buttons and links.
+  function releaseHiddenControl() {
+    const control = document.activeElement;
+    if (!page.root.contains(control) || !control.matches("button, a")) return;
+    const { top, bottom, left, right } = control.getBoundingClientRect();
+    if (bottom <= 0 || top >= innerHeight || right <= 0 || left >= innerWidth) control.blur();
+  }
+  addEventListener("scroll", releaseHiddenControl, { passive: true });
+  addEventListener("resize", releaseHiddenControl);
+
   view.addEventListener("pointerdown", (event) => {
     if (event.pointerType === "mouse" && event.button !== 0) return;
     swing(event);
   });
-  const digKey = (event) => event.code === "Space" || event.code === "Enter";
-  const onControl = (event) => event.target instanceof Element && event.target.closest("a, button");
+  // A touch begun before the card unlocked can otherwise click a newly active button.
+  const result = page.root.querySelector(".game__result");
+  page.root.addEventListener("touchend", (event) => {
+    if (page.resultOpen && event.cancelable && (view.contains(event.target) || event.target === result)) {
+      event.preventDefault();
+    }
+  }, { passive: false });
+
+  const digKey = (event) => (event.code === "Space" && !event.shiftKey) || event.code === "Enter";
+  const onControl = (event) => event.target instanceof Element && event.target.closest("a, button, input, textarea, select, [contenteditable]");
   addEventListener("keydown", (event) => {
-    if (!digKey(event) || onControl(event)) return;
+    if (round.phase === "title" || !digKey(event) || onControl(event) || !gameIsVisible(page.root)) return;
     event.preventDefault();
     if (event.repeat) return;
     if (round.phase === "done") {
-      if (clock.time - round.doneAt > RESULT_KEY_DELAY) page.retry();
+      if (!settling() && clock.time - round.doneAt > RESULT_KEY_DELAY) page.retry();
     } else swing(event);
   });
 }
@@ -99,6 +139,8 @@ function listen() {
 
 function react(events, depthBefore) {
   const { mine } = round;
+  // A swing can break the old combo between two frames.
+  if (mine.combo === 1) scene?.heat(0);
   let small = 0; // dust, plain blocks and nuggets are shown as one number
   let opened = 0;
   let struckGold = false;
@@ -136,7 +178,8 @@ function react(events, depthBefore) {
       buzz([40, 30, 40, 30, 60]);
     } else if (event.type === "pick") {
       scene?.upgrade(event.level);
-      hud.banner(say(PICK_NAMES[event.level]), 1.1, cssColor(PICK_HEADS[event.level]));
+      const name = say(PICK_NAMES[event.level]);
+      hud.banner(say({ zh: `升级为${name}`, en: `Upgraded · ${name}` }), 1.1, cssColor(PICK_HEADS[event.level]));
       hud.flash(cssColor(PICK_HEADS[event.level]));
       upgradeSound();
       buzz(40);
@@ -175,6 +218,7 @@ function cssColor(number) {
 }
 
 function buzz(ms) {
+  if (reducedMotion.matches) return;
   try {
     navigator.vibrate?.(ms);
   } catch {
@@ -249,7 +293,11 @@ function grams(value, units = ["g", "kg", "t"]) {
 function resultTexts(before) {
   const { mine } = round;
   const depth = mine.depth;
-  const notes = [say({ zh: `地下 ${depth} 米`, en: `${depth} m down` })];
+  const stats = say({
+    zh: `地下 ${depth} 米 · 最高连击 ${mine.longestCombo}`,
+    en: `${depth} m down · Best combo ${mine.longestCombo}`,
+  });
+  const notes = [];
   if (mine.diamonds) notes.push(say({ zh: `钻石 ×${mine.diamonds}`, en: `${mine.diamonds} × diamond` }));
   if (mine.fossils) notes.push(say({ zh: "恐龙化石", en: "a dinosaur fossil" }));
   notes.push(
@@ -286,7 +334,7 @@ function resultTexts(before) {
       ? say({ zh: `，还挖出了${extras.join("和")}`, en: `, plus ${extras.join(" and ")}` })
       : "") +
     say({ zh: " #挖金矿", en: " #DigForGold" });
-  return { headline: grams(mine.grams), caption: [notes.join(" · "), tease].filter(Boolean).join("\n"), shareText: share };
+  return { headline: grams(mine.grams), caption: [stats, notes.join(" · "), tease].filter(Boolean).join("\n"), shareText: share };
 }
 
 /* ---- sound ---- */
@@ -362,54 +410,125 @@ function buildHud(host) {
   const edge = make("div", "mine-edge");
   const time = make("div", "mine-time");
   const timeLeftBar = make("i", "", time);
-  const gold = make("p", "mine-gold");
-  const toNext = make("div", "mine-next"); // how close the next pick is
+  const seconds = make("b", "mine-seconds", time);
+  const haul = make("div", "mine-haul");
+  const gold = make("p", "mine-gold", haul);
+  const where = make("p", "mine-where", haul);
+  const toNext = make("div", "mine-next", haul);
   const toNextBar = make("i", "", toNext);
-  const where = make("p", "mine-where");
+  const goal = make("p", "mine-goal", haul);
   const combo = make("p", "mine-combo");
   const comboPay = make("b", "", combo);
-  const comboCount = make("span", "", combo);
-  const comboBar = make("i", "", combo);
+  const pace = make("span", "mine-pace", combo);
+  const prompt = make("strong", "", pace);
+  prompt.textContent = say({ zh: "快挖，别断连！", en: "Keep tapping!" });
+  const ring = make("i", "mine-ring", pace);
+  const comboCount = make("span", "", pace);
+  const bonus = make("span", "mine-bonus", combo);
+  const comboBar = make("i", "", make("span", "mine-track", bonus));
+  const target = make("span", "", bonus);
   const hint = make("p", "mine-hint");
-  hint.textContent = say({ zh: "点屏幕，开挖！", en: "Tap to dig!" });
+  hint.textContent = say({ zh: "点画面任意处，挖脚下", en: "Tap anywhere to dig below" });
   const pops = make("div", "mine-pops");
+  const finds = make("div", "mine-finds");
   const sign = make("p", "mine-banner");
   const white = make("div", "mine-flash");
   sign.hidden = true;
   let signUntil = 0;
-  let shownGrams = 0;
-  let shownAt = 0;
+  let shownSeconds;
+  let shownTime;
+  let shownGap;
+  let lastFlashAt = -Infinity;
 
   const replay = (node, className) => {
+    if (reducedMotion.matches) return;
     node.classList.remove(className);
     void node.offsetWidth;
     node.classList.add(className);
   };
 
+  function showGap(secondsLeft) {
+    const step = Math.ceil(Math.min(secondsLeft, rules.COMBO_GAP) * HUD_HZ);
+    if (step === shownGap) return;
+    shownGap = step;
+    const fraction = step / (rules.COMBO_GAP * HUD_HZ);
+    ring.style.setProperty("--left", `${Math.round(fraction * 100)}%`);
+    const safe = fraction > 0.4;
+    if (prompt.hidden !== safe) prompt.hidden = safe;
+  }
+
   return {
     clear() {
+      host.hidden = true;
       pops.replaceChildren();
+      finds.replaceChildren();
       sign.hidden = true;
     },
     reset() {
       this.clear();
-      shownGrams = 0;
+      if (round.phase !== "dig") return;
+      host.hidden = false;
+      shownTime = shownSeconds = shownGap = null;
+      lastFlashAt = -Infinity;
+      gold.classList.remove("mine-gold--bump");
+      combo.classList.remove("mine-combo--up");
+      white.classList.remove("mine-flash--on");
       this.count();
+      this.show();
     },
+    // Keep the total, pick and remaining gold in sync even if a find skips a pick.
     count() {
-      replay(gold, "mine-gold--bump");
+      const { mine } = round;
+      const next = rules.PICKS[mine.pick + 1];
+      const from = rules.PICKS[mine.pick].from;
+      const progress = next ? (mine.grams - from) / (next.from - from) : 1;
+      hint.hidden = round.startAt !== null;
+      gold.textContent = grams(mine.grams);
+      where.textContent = `${mine.depth} m · ${say(PICK_NAMES[mine.pick])}`;
+      toNextBar.style.transform = `scaleX(${progress})`;
+      toNext.style.setProperty("--next", cssColor(PICK_HEADS[next ? mine.pick + 1 : mine.pick]));
+      if (next) {
+        const name = say(PICK_NAMES[mine.pick + 1]);
+        const gap = grams(next.from - mine.grams);
+        goal.textContent = say({ zh: `离${name}还差 ${gap}`, en: `${gap} to ${name}` });
+      } else goal.textContent = say({ zh: "镐已满级", en: "Max pick level" });
+
+      const heat = heatOf(mine);
+      edge.dataset.heat = heat;
+      edge.style.setProperty("--heat", HEAT_COLORS[heat]);
+      combo.hidden = !mine.combo;
+      showGap(rules.COMBO_GAP);
+      const max = heat >= rules.COMBO_TOP;
+      const nextStep = (heat + 1) * rules.COMBO_STEP;
+      combo.style.setProperty("--heat", HEAT_COLORS[heat]);
+      comboPay.textContent = `×${rules.comboPay(mine.combo)}`;
+      comboCount.textContent = say({ zh: `${mine.combo} 连击`, en: `${mine.combo} combo` });
+      comboBar.style.transform = `scaleX(${max ? 1 : (mine.combo % rules.COMBO_STEP) / rules.COMBO_STEP})`;
+      target.textContent = max ? say({ zh: "满级", en: "MAX" }) : `${nextStep} → ×${rules.comboPay(nextStep)}`;
+      if (mine.swings) replay(gold, "mine-gold--bump");
     },
     pop(text, kind, color) {
+      // The total already shows routine gains. Keep only special finds in calm mode.
+      if (reducedMotion.matches && (!kind || kind === "gold")) return;
       const node = document.createElement("span");
       node.className = `mine-pop${kind ? ` mine-pop--${kind}` : ""}`;
       node.textContent = text;
-      // Small amounts go up the walls on either side, clear of the miner.
-      const side = Math.random() < 0.5 ? 12 : 68;
-      node.style.left = `${kind && kind !== "gold" ? 50 : side + Math.random() * 20}%`;
+      // Keep the latest ordinary payout on the left wall, away from the combo and pick.
+      const lane = Math.random() < 0.5 ? 15 : 17;
+      if (!kind || kind === "gold") {
+        node.style.left = `${lane + Math.random() * 2}%`;
+        pops.replaceChildren(node);
+      } else {
+        // Keep rare finds separate, even when a blast opens several blocks.
+        if (kind === "boom" || kind === "big") finds.querySelector(`.mine-pop--${kind}`)?.remove();
+        finds.append(node);
+        if (finds.childElementCount > MOST_FINDS) {
+          const oldest = finds.querySelector(".mine-pop:not(.mine-pop--gem)") ?? finds.firstElementChild;
+          oldest.remove();
+        }
+      }
       if (color) node.style.color = color;
       node.addEventListener("animationend", () => node.remove());
-      pops.append(node);
-      while (pops.childElementCount > MOST_POPS) pops.firstElementChild.remove();
     },
     banner(text, seconds = 1.1, color = "") {
       sign.textContent = text;
@@ -423,42 +542,36 @@ function buildHud(host) {
       replay(combo, "mine-combo--up");
     },
     flash(color = FLASH.blast) {
+      if (reducedMotion.matches || clock.time - lastFlashAt < 0.35) return;
+      lastFlashAt = clock.time;
       white.style.background = color;
       replay(white, "mine-flash--on");
     },
     show() {
-      const { mine } = round;
-      const left = timeLeft();
-      const playing = round.phase === "dig" || round.phase === "over";
-      time.hidden = gold.hidden = where.hidden = toNext.hidden = !playing;
-      timeLeftBar.style.transform = `scaleX(${left / rules.ROUND_SECONDS})`;
-      time.classList.toggle("mine-time--late", left <= 5);
-
-      // The count runs up to the real amount instead of jumping.
-      const since = Math.min(0.1, clock.time - shownAt);
-      shownAt = clock.time;
-      shownGrams += (mine.grams - shownGrams) * Math.min(1, since * 14);
-      if (mine.grams - shownGrams < 0.6) shownGrams = mine.grams;
-      gold.textContent = grams(shownGrams);
-
-      const next = rules.PICKS[mine.pick + 1];
-      const from = rules.PICKS[mine.pick].from;
-      toNextBar.style.transform = `scaleX(${next ? Math.min(1, (mine.grams - from) / (next.from - from)) : 1})`;
-      toNext.style.setProperty("--next", cssColor(PICK_HEADS[Math.min(mine.pick + 1, PICK_HEADS.length - 1)]));
-      where.textContent = `${mine.depth} m · ${say(PICK_NAMES[mine.pick])}`;
-
-      const heat = heatOf(mine);
-      combo.hidden = !(playing && mine.combo >= COMBO_SHOWN_FROM);
-      combo.style.setProperty("--heat", HEAT_COLORS[heat]);
-      comboPay.textContent = heat ? `×${rules.comboPay(mine.combo)}` : "";
-      comboCount.textContent = say({ zh: `${mine.combo} 连击`, en: `${mine.combo} combo` });
-      comboBar.style.transform = `scaleX(${heat >= rules.COMBO_TOP ? 1 : (mine.combo % rules.COMBO_STEP) / rules.COMBO_STEP})`;
-      edge.style.setProperty("--heat", HEAT_COLORS[heat]);
-      edge.dataset.heat = playing ? heat : 0;
-      edge.classList.toggle("mine-edge--late", playing && round.startAt !== null && left <= 5 && left > 0);
-
-      hint.hidden = !(round.phase === "dig" && round.startAt === null);
+      if (host.hidden) return;
       if (!sign.hidden && clock.time >= signUntil) sign.hidden = true;
+      const { mine } = round;
+      const left = Math.min(rules.ROUND_SECONDS, timeLeft());
+      const whole = Math.ceil(left);
+      if (whole !== shownSeconds) {
+        shownSeconds = whole;
+        seconds.textContent = say({ zh: `${whole} 秒`, en: `${whole}s` });
+        time.classList.toggle("mine-time--late", whole <= 5);
+        edge.classList.toggle("mine-edge--late", whole <= 5 && whole > 0);
+      }
+      const tick = Math.ceil(left * HUD_HZ);
+      if (tick !== shownTime) {
+        shownTime = tick;
+        timeLeftBar.style.transform = `scaleX(${tick / (HUD_HZ * rules.ROUND_SECONDS)})`;
+      }
+      if (combo.hidden) return;
+      if (!mine.combo || left <= 0) {
+        combo.hidden = true;
+        combo.classList.remove("mine-combo--up");
+        edge.dataset.heat = 0;
+        return;
+      }
+      showGap(rules.COMBO_GAP - (clock.time - mine.swungAt));
     },
   };
 }
@@ -480,6 +593,7 @@ function start() {
         wear: rules.wear(mine),
         pick: mine.pick,
         kindAt: (row) => mine.block(row).kind,
+        digging: round.phase === "dig",
         over: round.phase === "done",
         best: round.deepest,
       },
@@ -491,7 +605,7 @@ function start() {
   everyFrame(clock, (elapsed) => {
     update();
     draw(elapsed);
-  });
+  }, page.root);
 
   if (isLocal || new URLSearchParams(location.search).has("test")) {
     window.gameTest = testTools(draw);

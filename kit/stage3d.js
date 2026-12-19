@@ -9,8 +9,33 @@ export function createStage3D(host, { background = 0xffffff, shadows = true } = 
   try {
     renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
   } catch {
+    const warning = document.createElement("p");
+    warning.className = "game__webgl-warning";
+    warning.textContent = document.documentElement.lang.startsWith("zh")
+      ? "无法启动 3D 画面。请开启 WebGL，或换用较新的浏览器。"
+      : "3D graphics are unavailable. Enable WebGL or try a newer browser.";
+    host.append(warning);
     return null;
   }
+  let lost = false;
+  const canvas = renderer.domElement;
+  canvas.addEventListener("webglcontextlost", (event) => {
+    event.preventDefault();
+    lost = true;
+    canvas.style.visibility = "hidden";
+    const warning = document.createElement("p");
+    warning.className = "game__webgl-warning";
+    warning.textContent = document.documentElement.lang.startsWith("zh")
+      ? "画面暂时中断，正在恢复…"
+      : "Graphics interrupted. Restoring…";
+    host.append(warning);
+  });
+  canvas.addEventListener("webglcontextrestored", () => {
+    lost = false;
+    canvas.style.visibility = "";
+    host.querySelector(".game__webgl-warning")?.remove();
+    fit();
+  });
   renderer.shadowMap.enabled = shadows;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   host.prepend(renderer.domElement);
@@ -50,6 +75,7 @@ export function createStage3D(host, { background = 0xffffff, shadows = true } = 
       return sharpness;
     },
     render(elapsed) {
+      if (lost) return;
       if (elapsed > 0) {
         smoothed += (elapsed - smoothed) * 0.1;
         judged += 1;

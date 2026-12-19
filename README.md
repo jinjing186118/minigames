@@ -22,6 +22,9 @@ python3 -m http.server 8741
 - List of games: http://localhost:8741/
 - First game: http://localhost:8741/g/fill/
 - Second game: http://localhost:8741/g/mine/
+- Cut the Boss Off: http://localhost:8741/g/interrupt/ · http://localhost:8741/zh/g/interrupt/
+- Bowling: http://localhost:8741/g/bowling/ · http://localhost:8741/zh/g/bowling/
+- Clothesline: http://localhost:8741/g/clothesline/ · http://localhost:8741/zh/g/clothesline/
 
 Open it through a server; the pages use ES modules and do not work from `file://`.
 
@@ -33,6 +36,7 @@ and more games follow), make a folder `sites/<domain>/` like `sites/example-game
 ```bash
 python3 tools/build.py --site sites/<domain>          # writes sites/<domain>/out/
 python3 tools/build.py --site sites/<domain> --check  # fails if out/ is out of date
+python3 tools/test_build.py                           # offline checks for both modes
 ```
 
 `out/` is a complete static site (pages, game code, `kit/`, `robots.txt`, `sitemap.xml`, `CNAME`),
