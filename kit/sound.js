@@ -45,6 +45,7 @@ export function syncSoundMuted(event, legacyKey) {
 }
 
 export function setSoundMuted(value) {
+  initialMute = false;
   applyMute(Boolean(value));
   try {
     localStorage.setItem(MUTE_KEY, String(muted));
