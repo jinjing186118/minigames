@@ -26,12 +26,13 @@ function applyMute(value) {
 // writing it back or starting audio. Keep an unsaved local choice on restore.
 export function syncSoundMuted(event, legacyKey = initialMuteKey) {
   if (!event && unsaved) return false;
-  if (event && event.key !== MUTE_KEY && event.key !== null) return false;
+  const legacyChange = initialMuteKey !== null && event?.key === initialMuteKey;
+  if (event && !legacyChange && event.key !== MUTE_KEY && event.key !== null) return false;
   try {
     if (event && event.storageArea !== localStorage) return false;
     const value = localStorage.getItem(MUTE_KEY);
-    // On restore, recheck only the legacy key that still supplies this page's default.
-    if (value !== null || event) initialMuteKey = null;
+    // Recheck the active legacy source on restore or when another tab changes it.
+    if (value !== null || (event && !legacyChange)) initialMuteKey = null;
     else if (legacyKey) initialMuteKey = localStorage.getItem(legacyKey) === "true" ? legacyKey : null;
     const saved = value === "true" || initialMuteKey !== null;
     unsaved = false;
