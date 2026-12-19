@@ -6,7 +6,7 @@ let noise = null;
 const MUTE_KEY = "deskbreak.sound.muted";
 let muted = false;
 let unsaved = false;
-let initialMute = false;
+let initialMuteKey = null;
 syncSoundMuted();
 
 function wake() {
@@ -24,17 +24,16 @@ function applyMute(value) {
 
 // A restored page can receive queued events. Read the latest choice without
 // writing it back or starting audio. Keep an unsaved local choice on restore.
-export function syncSoundMuted(event, legacyKey) {
+export function syncSoundMuted(event, legacyKey = initialMuteKey) {
   if (!event && unsaved) return false;
   if (event && event.key !== MUTE_KEY && event.key !== null) return false;
   try {
     if (event && event.storageArea !== localStorage) return false;
     const value = localStorage.getItem(MUTE_KEY);
-    // Keep the page's initial default on restore, but never revive it after
-    // a site-wide choice, removal or clear.
-    if (value !== null || event) initialMute = false;
-    else if (legacyKey) initialMute = localStorage.getItem(legacyKey) === "true";
-    const saved = value === "true" || initialMute;
+    // On restore, recheck only the legacy key that still supplies this page's default.
+    if (value !== null || event) initialMuteKey = null;
+    else if (legacyKey) initialMuteKey = localStorage.getItem(legacyKey) === "true" ? legacyKey : null;
+    const saved = value === "true" || initialMuteKey !== null;
     unsaved = false;
     if (saved === muted) return false;
     applyMute(saved);
@@ -45,7 +44,7 @@ export function syncSoundMuted(event, legacyKey) {
 }
 
 export function setSoundMuted(value) {
-  initialMute = false;
+  initialMuteKey = null;
   applyMute(Boolean(value));
   try {
     localStorage.setItem(MUTE_KEY, String(muted));

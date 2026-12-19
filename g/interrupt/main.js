@@ -161,9 +161,25 @@ function start() {
     $(daily ? "daily" : "random").focus({ preventScroll: true });
   });
   // The frame blocks pointers for 500 ms. Mirror that state for tab and keyboard activation.
+  let unlockedAt = 0;
   new MutationObserver(() => {
     card.inert = card.classList.contains("game__card--settling");
+    if (!card.inert) unlockedAt = new Event("change").timeStamp;
   }).observe(card, { attributes: true, attributeFilter: ["class"] });
+  // A queued tap can reach an unlocked button even though it began during settling.
+  // Cancel only that touch's click at lift, leaving scrolling and keyboard input alone.
+  const earlyTouches = new Set();
+  card.addEventListener("touchstart", (event) => {
+    if (!event.isTrusted || event.timeStamp >= unlockedAt) return;
+    for (const touch of event.changedTouches) earlyTouches.add(touch.identifier);
+  }, { passive: true });
+  function finishTouch(event) {
+    for (const touch of event.changedTouches) {
+      if (earlyTouches.delete(touch.identifier) && event.cancelable) event.preventDefault();
+    }
+  }
+  card.addEventListener("touchend", finishTouch, { passive: false });
+  card.addEventListener("touchcancel", finishTouch);
 
   function setOption(key, value) {
     settings[key] = value;
