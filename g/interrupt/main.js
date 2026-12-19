@@ -1,5 +1,5 @@
 import { createClock, everyFrame } from "../../kit/clock.js";
-import { enableSound, isSoundMuted, setSoundMuted, ping, soundOut, noiseSource } from "../../kit/sound.js";
+import { enableSound, isSoundMuted, setSoundMuted, syncSoundMuted, ping, soundOut, noiseSource } from "../../kit/sound.js";
 import { openGamePage } from "../../kit/gamepage.js";
 import { say, lang } from "../../kit/l10n.js";
 import { record, isLocal } from "../../kit/telemetry.js";
@@ -171,19 +171,12 @@ function start() {
     if (key === "reduce") root.classList.toggle("reduced", value);
   }
 
-  const muteKey = "deskbreak.sound.muted";
-  function syncMute() {
-    try {
-      // Honor a previous local mute only if there is no site-wide choice yet.
-      const saved = localStorage.getItem(muteKey) ?? localStorage.getItem("interrupt.mute");
-      if (saved !== null && (saved === "true") !== isSoundMuted()) setSoundMuted(saved === "true");
-    } catch {}
-    setOption("mute", isSoundMuted());
+  syncSoundMuted(undefined, "interrupt.mute");
+  setOption("mute", isSoundMuted());
+  function syncMute(event) {
+    if (syncSoundMuted(event)) setOption("mute", isSoundMuted());
   }
-  syncMute();
-  addEventListener("storage", (event) => {
-    if (event.key === muteKey) syncMute();
-  });
+  addEventListener("storage", syncMute);
   addEventListener("pageshow", (event) => {
     if (event.persisted) syncMute();
   });

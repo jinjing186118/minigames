@@ -6,6 +6,7 @@ let noise = null;
 const MUTE_KEY = "deskbreak.sound.muted";
 let muted = false;
 let unsaved = false;
+let initialMute = false;
 syncSoundMuted();
 
 function wake() {
@@ -23,12 +24,17 @@ function applyMute(value) {
 
 // A restored page can receive queued events. Read the latest choice without
 // writing it back or starting audio. Keep an unsaved local choice on restore.
-export function syncSoundMuted(event) {
+export function syncSoundMuted(event, legacyKey) {
   if (!event && unsaved) return false;
   if (event && event.key !== MUTE_KEY && event.key !== null) return false;
   try {
     if (event && event.storageArea !== localStorage) return false;
-    const saved = localStorage.getItem(MUTE_KEY) === "true";
+    const value = localStorage.getItem(MUTE_KEY);
+    // Keep the page's initial default on restore, but never revive it after
+    // a site-wide choice, removal or clear.
+    if (value !== null || event) initialMute = false;
+    else if (legacyKey) initialMute = localStorage.getItem(legacyKey) === "true";
+    const saved = value === "true" || initialMute;
     unsaved = false;
     if (saved === muted) return false;
     applyMute(saved);
