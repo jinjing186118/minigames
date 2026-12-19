@@ -802,23 +802,36 @@ def write(files, out, check):
     return stale
 
 
+class DirectoryArgument(argparse.Action):
+    """An explicitly supplied directory must never fall back to a default target."""
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        if not values.strip():
+            raise argparse.ArgumentError(self, "expected a nonblank directory")
+        if getattr(namespace, self.dest) is not None:
+            raise argparse.ArgumentError(self, "specify this directory only once")
+        setattr(namespace, self.dest, values)
+
+
 def main():
-    parser = argparse.ArgumentParser(description="Write the pages of the site, or of a single-game site.")
+    parser = argparse.ArgumentParser(
+        description="Write the pages of the site, or of a single-game site.", allow_abbrev=False
+    )
     parser.add_argument("--check", action="store_true", help="write nothing; fail if a written file is out of date")
-    parser.add_argument("--site", help="a single-game site folder, e.g. sites/example-game.com")
-    parser.add_argument("--out", help="where to write the single-game site (default: <site>/out)")
+    parser.add_argument("--site", action=DirectoryArgument, help="a single-game site folder, e.g. sites/example-game.com")
+    parser.add_argument("--out", action=DirectoryArgument, help="where to write the single-game site (default: <site>/out)")
     args = parser.parse_args()
-    if args.out and not args.site:
+    if args.out is not None and args.site is None:
         parser.error("--out needs --site")
     games = None
-    if args.site:
+    if args.site is not None:
         site_dir = Path(args.site)
         if not site_dir.is_absolute() and not site_dir.exists():
             site_dir = ROOT / site_dir
         site_dir = site_dir.resolve()
         if not (site_dir / "site.json").exists():
             fail(f"there is no site.json in {args.site}")
-        out = Path(args.out) if args.out else site_dir / "out"
+        out = Path(args.out) if args.out is not None else site_dir / "out"
         games, files = single_outputs(site_dir)
         check_deploy_dir(out, site_dir, files)
         command = f"python3 tools/build.py --site {args.site}" + (f" --out {args.out}" if args.out else "")

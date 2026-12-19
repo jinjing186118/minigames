@@ -95,6 +95,41 @@ class SiteBuild(unittest.TestCase):
         self.assertIn("slug", self.build(ok=False))
         self.assertFalse(self.out.exists())
 
+    def test_invalid_directories_never_select_a_default_target(self):
+        # Run a separate copy so a regression cannot rewrite the working tree.
+        tool = self.base / "tools/build.py"
+        tool.parent.mkdir()
+        shutil.copyfile(ROOT / "tools/build.py", tool)
+        for folder in ("site", "kit", "g/fill"):
+            shutil.copytree(ROOT / folder, self.base / folder)
+        (self.base / "index.html").write_text("stale main")
+        site = ["--site", str(self.src)]
+        cases = [
+            ["--site"], ["--out"], site + ["--out"], ["--out", "target"],
+            ["--site", "--out", "target"], site + site,
+            site + ["--out", "one", "--out", "two"], ["--si", str(self.src)],
+        ]
+        for blank in ("", "   ", "\t\n", "\u3000"):
+            cases.extend([["--site", blank], ["--out", blank], site + ["--out", blank],
+                          ["--site=" + blank], site + ["--out=" + blank]])
+        before = snapshot(self.base)
+        for args in cases:
+            for flags in ([], ["--check"]):
+                with self.subTest(args=args, flags=flags):
+                    proc = subprocess.run([sys.executable, "-B", str(tool), *args, *flags],
+                                          cwd=self.base, capture_output=True)
+                    self.assertEqual(snapshot(self.base), before)
+                    self.assertEqual(proc.returncode, 2, proc.stderr)
+
+    def test_directory_names_with_spaces(self):
+        self.src = self.src.rename(self.base / "sample site")
+        self.settings = self.src / "site.json"
+        self.out = self.base / "deploy folder"
+        self.build()
+        self.assertTrue((self.out / "index.html").is_file())
+        self.assertFalse((self.src / "out").exists())
+        self.build("--check")
+
 
 if __name__ == "__main__":
     unittest.main()
