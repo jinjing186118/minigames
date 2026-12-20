@@ -87,9 +87,25 @@ function listen() {
   const card = page.root.querySelector(".game__card");
   const settling = () => card.classList.contains("game__card--settling");
   // Keep keyboard focus out for exactly as long as the page blocks taps.
+  let unlockedAt = 0;
   new MutationObserver(() => {
     card.inert = settling();
+    if (!card.inert) unlockedAt = new Event("change").timeStamp;
   }).observe(card, { attributes: true, attributeFilter: ["class"] });
+  // A queued tap can reach an unlocked button even though it began during settling.
+  // Cancel only that touch's click at lift, leaving scrolling and keyboard input alone.
+  const earlyTouches = new Set();
+  card.addEventListener("touchstart", (event) => {
+    if (!event.isTrusted || event.timeStamp >= unlockedAt) return;
+    for (const touch of event.changedTouches) earlyTouches.add(touch.identifier);
+  }, { passive: true });
+  function finishTouch(event) {
+    for (const touch of event.changedTouches) {
+      if (earlyTouches.delete(touch.identifier) && event.cancelable) event.preventDefault();
+    }
+  }
+  card.addEventListener("touchend", finishTouch, { passive: false });
+  card.addEventListener("touchcancel", finishTouch);
   // Inert alone does not stop a programmatic click.
   card.addEventListener("click", (event) => {
     if (!settling()) return;

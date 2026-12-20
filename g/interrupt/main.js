@@ -1,5 +1,5 @@
 import { createClock, everyFrame } from "../../kit/clock.js";
-import { enableSound, isSoundMuted, setSoundMuted, ping, soundOut, noiseSource } from "../../kit/sound.js";
+import { enableSound, isSoundMuted, setSoundMuted, syncSoundMuted, ping, soundOut, noiseSource } from "../../kit/sound.js";
 import { openGamePage } from "../../kit/gamepage.js";
 import { say, lang } from "../../kit/l10n.js";
 import { record, isLocal } from "../../kit/telemetry.js";
@@ -161,9 +161,25 @@ function start() {
     $(daily ? "daily" : "random").focus({ preventScroll: true });
   });
   // The frame blocks pointers for 500 ms. Mirror that state for tab and keyboard activation.
+  let unlockedAt = 0;
   new MutationObserver(() => {
     card.inert = card.classList.contains("game__card--settling");
+    if (!card.inert) unlockedAt = new Event("change").timeStamp;
   }).observe(card, { attributes: true, attributeFilter: ["class"] });
+  // A queued tap can reach an unlocked button even though it began during settling.
+  // Cancel only that touch's click at lift, leaving scrolling and keyboard input alone.
+  const earlyTouches = new Set();
+  card.addEventListener("touchstart", (event) => {
+    if (!event.isTrusted || event.timeStamp >= unlockedAt) return;
+    for (const touch of event.changedTouches) earlyTouches.add(touch.identifier);
+  }, { passive: true });
+  function finishTouch(event) {
+    for (const touch of event.changedTouches) {
+      if (earlyTouches.delete(touch.identifier) && event.cancelable) event.preventDefault();
+    }
+  }
+  card.addEventListener("touchend", finishTouch, { passive: false });
+  card.addEventListener("touchcancel", finishTouch);
 
   function setOption(key, value) {
     settings[key] = value;
@@ -171,19 +187,12 @@ function start() {
     if (key === "reduce") root.classList.toggle("reduced", value);
   }
 
-  const muteKey = "deskbreak.sound.muted";
-  function syncMute() {
-    try {
-      // Honor a previous local mute only if there is no site-wide choice yet.
-      const saved = localStorage.getItem(muteKey) ?? localStorage.getItem("interrupt.mute");
-      if (saved !== null && (saved === "true") !== isSoundMuted()) setSoundMuted(saved === "true");
-    } catch {}
-    setOption("mute", isSoundMuted());
+  syncSoundMuted(undefined, "interrupt.mute");
+  setOption("mute", isSoundMuted());
+  function syncMute(event) {
+    if (syncSoundMuted(event)) setOption("mute", isSoundMuted());
   }
-  syncMute();
-  addEventListener("storage", (event) => {
-    if (event.key === muteKey) syncMute();
-  });
+  addEventListener("storage", syncMute);
   addEventListener("pageshow", (event) => {
     if (event.persisted) syncMute();
   });
