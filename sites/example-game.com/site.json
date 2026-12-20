@@ -1,0 +1,23 @@
+{
+  "name": "Pour Game",
+  "tagline": "Play the pour game free in your browser: hold to pour, let go to stop, and fill the glass to the brim without spilling.",
+  "origin": "https://example-game.com",
+  "xHandle": "jinjing186118",
+  "contactEmail": "",
+  "ga4": "",
+  "pvuv": "",
+  "updated": "2026-12-06",
+  "homeGame": {
+    "local": "fill",
+    "released": "2026-12-06",
+    "category": "Puzzle",
+    "name": "Pour Game",
+    "pitch": "Pour water as close to the brim as you can without spilling.",
+    "keyword": "pour game",
+    "title": "Pour Game – Play Free Online, Fill the Glass to the Brim",
+    "description": "Play the pour game free online: hold to pour, let go to stop, and fill the glass as close to the brim as you can without spilling. One pour, ten seconds.",
+    "h1": "Pour Game: Fill the Glass to the Brim in One Pour"
+  },
+  "games": [],
+  "related": ["mine"]
+}

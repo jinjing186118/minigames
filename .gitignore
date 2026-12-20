@@ -5,3 +5,6 @@
 /.agents/commands/
 /.agents/examples/
 /.agents/reference/
+
+# Single-game sites are written into sites/<domain>/out/ and deployed from there; never committed.
+/sites/*/out/

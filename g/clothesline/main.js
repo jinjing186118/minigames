@@ -112,9 +112,35 @@ function setup() {
   const card = get(".game__card");
   // The frame guards pointer clicks for 500 ms. Cover keyboard focus too,
   // ending at the same class change, even if the tab was hidden.
+  let guardStart = 0, guardEnd = 0;
+  const earlyTouches = new Set();
   new MutationObserver(() => {
     card.inert = card.classList.contains("game__card--settling");
+    const stamp = new Event("change").timeStamp;
+    if (card.inert) {
+      guardStart = stamp;
+      guardEnd = 0;
+      earlyTouches.clear();
+    } else {
+      guardEnd = stamp;
+    }
   }).observe(card, { attributes: true, attributeFilter: ["class"] });
+
+  // A tap queued during settling can reach the button after it unlocks.
+  // Suppress only that touch's click at lift, leaving scrolling and keyboard activation intact.
+  card.addEventListener("touchstart", (event) => {
+    if (!event.isTrusted || event.timeStamp < guardStart || event.timeStamp >= guardEnd) return;
+    for (const touch of event.changedTouches) earlyTouches.add(touch.identifier);
+  }, { passive: true });
+  function finishTouch(event) {
+    for (const touch of event.changedTouches) {
+      if (earlyTouches.delete(touch.identifier) && event.type === "touchend" && event.cancelable) {
+        event.preventDefault();
+      }
+    }
+  }
+  card.addEventListener("touchend", finishTouch, { passive: false });
+  card.addEventListener("touchcancel", finishTouch);
   listen();
   draw();
   requestAnimationFrame(frame);
