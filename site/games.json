@@ -38,6 +38,10 @@
   {
     "slug": "mine",
     "released": "2026-11-16",
+    "lastmod": {
+      "en": "2026-12-14",
+      "zh": "2026-12-14"
+    },
     "category": {
       "en": "Arcade",
       "zh": "街机"
@@ -70,6 +74,7 @@
   {
     "slug": "interrupt",
     "released": "2026-12-13",
+    "listed": "2026-12-14",
     "category": {
       "en": "Arcade",
       "zh": "街机"
@@ -102,6 +107,11 @@
   {
     "slug": "bowling",
     "released": "2026-12-06",
+    "listed": "2026-12-14",
+    "lastmod": {
+      "en": "2026-12-20",
+      "zh": "2026-12-20"
+    },
     "category": {
       "en": "Sports",
       "zh": "体育"
@@ -134,6 +144,7 @@
   {
     "slug": "clothesline",
     "released": "2026-12-13",
+    "listed": "2026-12-14",
     "lastmod": {
       "zh": "2026-12-21"
     },

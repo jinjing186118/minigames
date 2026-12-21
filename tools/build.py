@@ -375,14 +375,18 @@ def sitemap(site, games):
             alt += f'\n    <xhtml:link rel="alternate" hreflang="x-default" href="{root + alternates["en"]}"/>'
         entries.append(f"  <url>\n    <loc>{root + path}</loc>\n    <lastmod>{lastmod}</lastmod>{alt}\n  </url>")
 
-    newest = max(game["released"] for game in games)
+    # A game can join the catalog after release. Later page edits do not change the home pages.
+    def listed(game):
+        return game.get("listed", game["released"])
+
+    newest = max(listed(game) for game in games)
     home_alts = {code: page_dir("home", code) for code in LANGS}
     for code in LANGS:
         entry(page_dir("home", code), newest, home_alts)
     for game in games:
         alts = {code: page_dir("game", code, game["slug"]) for code in LANGS}
         for code in LANGS:
-            lastmod = game.get("lastmod", {}).get(code, game["released"])
+            lastmod = game.get("lastmod", {}).get(code, listed(game))
             entry(alts[code], lastmod, alts)
     for page in LEGAL:
         entry(page_dir(page, "en"), site["updated"])
