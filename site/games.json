@@ -2,6 +2,10 @@
   {
     "slug": "fill",
     "released": "2026-11-16",
+    "lastmod": {
+      "en": "2026-12-21",
+      "zh": "2026-12-21"
+    },
     "category": {
       "en": "Puzzle",
       "zh": "益智"
@@ -23,8 +27,8 @@
       "zh": "倒水游戏：倒满，在线免费玩"
     },
     "description": {
-      "en": "Fill It to the Brim is a free pour game: hold to pour, let go to stop, and fill the glass as close to the brim as you can without spilling. One pour per round.",
-      "zh": "《倒满》是一款免费的倒水游戏：按住倒水，松手就停，把杯子倒到离杯口尽可能近又不溢出。每局只能倒一次。"
+      "en": "Fill It to the Brim is a free pour game. Hold to pour and release early so the last trickle brings you near the brim without spilling. Try the Daily Challenge.",
+      "zh": "《倒满》是一款免费的倒水游戏。按住倒水，提前一点松手，为余水留出空间，尽量逼近杯口又不溢出。每局只能倒一次，另含每日挑战。"
     },
     "h1": {
       "en": "Fill It to the Brim: the One-Pour Pour Game",
@@ -34,6 +38,10 @@
   {
     "slug": "mine",
     "released": "2026-11-16",
+    "lastmod": {
+      "en": "2026-12-14",
+      "zh": "2026-12-14"
+    },
     "category": {
       "en": "Arcade",
       "zh": "街机"
@@ -66,6 +74,7 @@
   {
     "slug": "interrupt",
     "released": "2026-12-13",
+    "listed": "2026-12-14",
     "category": {
       "en": "Arcade",
       "zh": "街机"
@@ -98,6 +107,11 @@
   {
     "slug": "bowling",
     "released": "2026-12-06",
+    "listed": "2026-12-14",
+    "lastmod": {
+      "en": "2026-12-20",
+      "zh": "2026-12-20"
+    },
     "category": {
       "en": "Sports",
       "zh": "体育"
@@ -130,6 +144,10 @@
   {
     "slug": "clothesline",
     "released": "2026-12-13",
+    "listed": "2026-12-14",
+    "lastmod": {
+      "zh": "2026-12-21"
+    },
     "category": {
       "en": "Puzzle",
       "zh": "益智"
@@ -152,7 +170,7 @@
     },
     "description": {
       "en": "Play a free clothesline game online. Drag laundry to seven pegs, watch the rope sag and decide when to finish. One muddy corner wipes out your whole score.",
-      "zh": "《晾衣绳》是一款免费的在线晾衣游戏。把衣物拖到七个夹位上，越重得分越高。看准绳子下垂和回弹的幅度，在衣角碰泥前收工，保住分数。"
+      "zh": "《晾衣绳》是一款免费的在线晾衣游戏。把衣物拖到七个夹位上，越重得分越高。看准绳子的下垂和回弹，点「收工」后还要等绳子回稳，衣角全程不碰泥才能保住分数。"
     },
     "h1": {
       "en": "Clothesline Game: Can You Keep Seven Items Clean?",
