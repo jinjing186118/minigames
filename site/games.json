@@ -134,6 +134,9 @@
   {
     "slug": "clothesline",
     "released": "2026-12-13",
+    "lastmod": {
+      "zh": "2026-12-21"
+    },
     "category": {
       "en": "Puzzle",
       "zh": "益智"
@@ -156,7 +159,7 @@
     },
     "description": {
       "en": "Play a free clothesline game online. Drag laundry to seven pegs, watch the rope sag and decide when to finish. One muddy corner wipes out your whole score.",
-      "zh": "《晾衣绳》是一款免费的在线晾衣游戏。把衣物拖到七个夹位上，越重得分越高。看准绳子下垂和回弹的幅度，在衣角碰泥前收工，保住分数。"
+      "zh": "《晾衣绳》是一款免费的在线晾衣游戏。把衣物拖到七个夹位上，越重得分越高。看准绳子的下垂和回弹，点「收工」后还要等绳子回稳，衣角全程不碰泥才能保住分数。"
     },
     "h1": {
       "en": "Clothesline Game: Can You Keep Seven Items Clean?",
