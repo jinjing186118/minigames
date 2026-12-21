@@ -372,6 +372,7 @@ def sitemap(site, games):
             alt = "".join(
                 f'\n    <xhtml:link rel="alternate" hreflang="{HTML_LANG[code]}" href="{root + d}"/>' for code, d in alternates.items()
             )
+            alt += f'\n    <xhtml:link rel="alternate" hreflang="x-default" href="{root + alternates["en"]}"/>'
         entries.append(f"  <url>\n    <loc>{root + path}</loc>\n    <lastmod>{lastmod}</lastmod>{alt}\n  </url>")
 
     newest = max(game["released"] for game in games)
@@ -381,7 +382,8 @@ def sitemap(site, games):
     for game in games:
         alts = {code: page_dir("game", code, game["slug"]) for code in LANGS}
         for code in LANGS:
-            entry(page_dir("game", code, game["slug"]), game["released"], alts)
+            lastmod = game.get("lastmod", {}).get(code, game["released"])
+            entry(alts[code], lastmod, alts)
     for page in LEGAL:
         entry(page_dir(page, "en"), site["updated"])
     return (
